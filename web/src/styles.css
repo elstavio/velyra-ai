@@ -165,6 +165,12 @@ main.page{padding:22px 0 96px}
 .method{display:flex;gap:10px;align-items:center;padding:13px;border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);cursor:pointer;margin-bottom:8px} .method.sel{border-color:var(--gold-bright);box-shadow:0 0 0 1px var(--gold-bright)} .method.off{opacity:.5;cursor:not-allowed}
 code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem} pre{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px;overflow:auto}
 .sr{position:absolute;left:-9999px}
+/* M5 (audit post-M4) : classe dédiée au lien d'évitement clavier (main.tsx), distincte de .sr ci-dessus
+   (inchangée) : masqué hors écran au repos comme .sr, mais rendu visible au focus clavier pour remplir sa
+   fonction standard de « skip link ». Même jeton d'anneau de focus que la règle globale :focus-visible
+   (ligne ~40), simplement posé ici manuellement puisque left:-9999px l'empêcherait sinon d'être visible. */
+.skip-link{position:absolute;left:-9999px;top:0;z-index:100;padding:10px 16px;border-radius:0 0 var(--radius-sm) 0;background:var(--surface);color:var(--ink);font-weight:650;text-decoration:none;border:1.5px solid var(--line);border-top:none}
+.skip-link:focus-visible{left:0;outline:2.5px solid var(--gold-bright);outline-offset:-2px}
 
 /* ------------------------------------------------------------ Tableau de bord : relief au survol, retour au clic.
    Au repos tout reste plat (fidèle au reste de l'appli) ; le relief n'apparaît qu'à l'interaction, jamais en continu. */
@@ -234,6 +240,20 @@ code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85re
   .area-wrap .line{animation:drawLine .9s ease .1s both}
 }
 .area-wrap circle.dot{fill:var(--gold-bright);stroke:var(--surface);stroke-width:2;transition:r .15s ease}
+/* M5 (audit post-M4) : .area-wrap est désormais un point de tabulation unique (ui.tsx) ; même traitement de
+   focus explicite que .bars i:focus-visible ci-dessus, pour la cohérence visuelle entre les deux graphiques. */
+.area-wrap:focus-visible{outline:2.5px solid var(--gold-bright);outline-offset:1px;border-radius:8px}
+
+/* M5 (audit post-M4) : icônes SVG à l'intérieur d'un bouton sans libellé texte (app1.tsx, liste des
+   conversations : télécharger/supprimer) — l'accessible name vient de aria-label sur le <button>, l'icône
+   elle-même est aria-hidden, purement visuelle. */
+.btn-icon{display:inline-flex;align-items:center;justify-content:center}
+.btn-icon svg{width:16px;height:16px}
+
+/* M5 (audit post-M4) : icône de statut (✓/✗/–) à l'intérieur d'une puce chip (admin.tsx, historique 7 jours
+   des agents) — taille réduite pour tenir dans le gabarit compact d'un .chip (font-size .78rem). */
+.chip-status{display:inline-flex;align-items:center;margin-left:3px;vertical-align:-1px}
+.chip-status svg{width:11px;height:11px}
 
 /* diagramme en anneau (répartition par type de tâche) */
 .donut-wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap}

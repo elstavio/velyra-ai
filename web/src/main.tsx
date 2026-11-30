@@ -66,7 +66,10 @@ function Shell({ path, children, onLogout, admin }: { path: string; children: Re
   useEffect(() => { setMenuOpen(false); }, [path]);
   const active = admin ? activeAdminItem(path) : null;
   return (<>
-    <a className="sr" href="#contenu">Aller au contenu</a>
+    {/* M5 (audit post-M4) : classe dédiée .skip-link (styles.css) au lieu de .sr — .sr reste inchangée et
+        continue de masquer les deux champs de fichier (app1.tsx, app2.tsx) sans jamais redevenir visible au
+        focus, ce qui serait correct pour eux mais pas pour un lien d'évitement clavier. */}
+    <a className="skip-link" href="#contenu">Aller au contenu</a>
     <header className="top"><div className="wrap"><a className="brand" href={onLogout ? (admin ? '#/admin' : '#/app') : '#/'}><i aria-hidden="true" />Velyra AI{admin ? ' · admin' : ''}</a>
       {onLogout ? <>{!admin && <nav aria-label="Principal">{items.map(([p, l]) => <a key={p} href={`#${p}`} className={path === p ? 'on' : ''} aria-current={path === p ? 'page' : undefined}>{l}</a>)}</nav>}<span style={{ flex: 1 }} /></> : <span style={{ flex: 1 }} />}
       {onLogout ? (!admin && <button className="btn sm" onClick={onLogout}>Déconnexion</button>) : (!admin && <a className="btn sm" href="#/connexion">Connexion</a>)}</div></header>

@@ -392,3 +392,52 @@ export function LogoTikTok() {
     </svg>
   );
 }
+
+/* ------------------------------------------------------------------ Icônes complémentaires (M5) */
+// M5 (audit post-M4) : couvre les derniers glyphes Unicode identifiés comme non harmonisés par l'audit —
+// même convention que les icônes fonctionnelles ci-dessus (viewBox 20×20, stroke=currentColor,
+// strokeWidth 1.6, extrémités/angles arrondis, aucune dimension posée sur le <svg>).
+// IconDownload et IconClose remplacent ⭳ et × (app1.tsx, liste des conversations : télécharger/supprimer).
+// IconStatusOk/IconStatusFailed/IconStatusMissing remplacent ✓/✗/– (admin.tsx, historique 7 jours des
+// agents) : trois composants distincts plutôt qu'une réutilisation d'IconClose pour « échec », afin que le
+// nom du composant porte l'intention exacte dans le code, même si le tracé de l'échec reprend une croix.
+export function IconDownload() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 3.2v9.4M6.3 9l3.7 3.7L13.7 9" />
+      <path d="M3.6 14.4v1.4a1 1 0 0 0 1 1h10.8a1 1 0 0 0 1-1v-1.4" />
+    </svg>
+  );
+}
+
+export function IconClose() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
+    </svg>
+  );
+}
+
+export function IconStatusOk() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4.6 10.4l3.4 3.4 7.4-8" />
+    </svg>
+  );
+}
+
+export function IconStatusFailed() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5.8 5.8l8.4 8.4M14.2 5.8l-8.4 8.4" />
+    </svg>
+  );
+}
+
+export function IconStatusMissing() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5.2 10h9.6" />
+    </svg>
+  );
+}

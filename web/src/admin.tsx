@@ -3,6 +3,10 @@ import { api, download, tokens } from './api';
 import { Controls, Finance, SocialAdmin, TokensAdmin, UserSheet } from './admin2';
 import { Alert, Bars, CountUp, Err, Field, Loading, StatusChip, Table, fmtDate, fmtMoney, go, rovingTabsKeyDown, useAction, useAsync, useConfirm } from './ui';
 import { authenticatePasskey, registerPasskey, webauthnSupported } from './webauthn';
+// M5 (audit post-M4) : remplace les derniers glyphes Unicode ✓/✗/– de l'historique 7 jours des agents
+// (icons.tsx) par les icônes SVG harmonisées — champ hors périmètre de M4 (« hors périmètre, non touché »
+// à l'époque), traité ici sans toucher au reste du système d'icônes.
+import { IconStatusFailed, IconStatusMissing, IconStatusOk } from './icons';
 
 /* ------------------------------------------------------------------ Connexion en plusieurs étapes (§9) */
 export function AdminLogin({ onAuth }: { onAuth: () => void }) {
@@ -139,7 +143,11 @@ function Users() {
   return (<div className="stack">{confirmStatus.node}<div className="row"><input className="grow" placeholder="Rechercher un email" aria-label="Rechercher" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} /><select aria-label="Statut" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} style={{ width: 'auto' }}><option value="">Tous</option><option value="active">Actifs</option><option value="suspended">Suspendus</option><option value="revoked">Révoqués</option></select></div>
     <Err error={a.error || u.error} />
     {sheet && <UserSheet id={sheet} onClose={() => setSheet(null)} />}
-    <div className="card"><Table head={['Email', 'Pays', 'Statut', 'Email', 'Tél.', 'Essais', 'Inscrit', 'Actions']} rows={(x?.users ?? []).map((r: any) => [r.email, r.country ?? '—', <StatusChip key="s" s={r.status} />, r.email_verified ? 'oui' : 'non', r.phone_verified ? 'oui' : 'non', r.trials_used, fmtDate(r.created_at),
+    {/* M5 (audit post-M4) : 2e en-tête « Email » renommé « Email vérifié » — il affichait le statut de
+        vérification (r.email_verified, oui/non) sous le même libellé que la colonne 1 (l'adresse elle-même),
+        à la différence de la colonne 5 (« Tél. », déjà correctement distincte de l'adresse). Seule la chaîne
+        d'en-tête change ; aucune donnée, colonne ni logique n'est modifiée. */}
+    <div className="card"><Table head={['Email', 'Pays', 'Statut', 'Email vérifié', 'Tél.', 'Essais', 'Inscrit', 'Actions']} rows={(x?.users ?? []).map((r: any) => [r.email, r.country ?? '—', <StatusChip key="s" s={r.status} />, r.email_verified ? 'oui' : 'non', r.phone_verified ? 'oui' : 'non', r.trials_used, fmtDate(r.created_at),
       <div className="row" key="a"><button className="btn sm" onClick={() => setSheet(r.id)}>Fiche</button>{r.status === 'active' ? <><button className="btn sm" onClick={() => set(r.id, 'suspended')}>Suspendre</button><button className="btn sm danger" onClick={() => set(r.id, 'revoked')}>Révoquer</button></> : <button className="btn sm" onClick={() => set(r.id, 'active')}>Réactiver</button>}</div>])} /></div>
     {x && <div className="row between"><span className="tiny">{x.total} utilisateur(s)</span><div className="row"><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Précédent</button><button className="btn sm" disabled={page * x.pageSize >= x.total} onClick={() => setPage(page + 1)}>Suivant</button></div></div>}</div>);
 }
@@ -313,7 +321,10 @@ function Agents() {
         <div className="row between"><div><h3 style={{ margin: 0 }}>{g.label}</h3><p className="tiny" style={{ margin: 0 }}>{g.job}</p></div>
           <div className="row"><span className={`chip ${g.doneToday ? 'good' : 'warn'}`}>{g.doneToday ? "fait aujourd'hui" : "pas encore aujourd'hui"}</span>
             {g.name !== 'superviseur' && <button className="btn sm" disabled={a.busy} onClick={() => run(`/api/admin/agents/${g.name}/run`)}>Lancer</button>}</div></div>
-        <div className="row" style={{ marginTop: 8 }} aria-label="7 derniers jours">{g.history.map((h: any) => <span key={h.day} className={`chip ${dot(h.state === 'missing' ? 'x' : h.state)}`} title={`${h.day} : ${h.state === 'ok' ? 'réussi' : h.state === 'failed' ? 'échec' : 'absent'}`}>{h.day.slice(8)}{h.state === 'ok' ? ' ✓' : h.state === 'failed' ? ' ✗' : ' –'}</span>)}</div>
+        <div className="row" style={{ marginTop: 8 }} aria-label="7 derniers jours">{g.history.map((h: any) => {
+          const StatusIcon = h.state === 'ok' ? IconStatusOk : h.state === 'failed' ? IconStatusFailed : IconStatusMissing;
+          return <span key={h.day} className={`chip ${dot(h.state === 'missing' ? 'x' : h.state)}`} title={`${h.day} : ${h.state === 'ok' ? 'réussi' : h.state === 'failed' ? 'échec' : 'absent'}`}>{h.day.slice(8)}<b aria-hidden="true" className="chip-status"><StatusIcon /></b></span>;
+        })}</div>
         {g.last ? (<div style={{ marginTop: 8 }}>
           <p className="tiny">Dernière exécution : {fmtDate(g.last.started_at)} · {g.last.status === 'ok' ? 'réussie' : g.last.status} · {g.last.provider ? (g.last.provider === 'rules' ? 'règles (sans IA)' : `${g.last.provider} ${g.last.model ?? ''}`) : ''}{g.last.error ? ` · ${g.last.error}` : ''}</p>
           <pre style={{ whiteSpace: 'pre-wrap', margin: 0, font: 'inherit' }}>{open === g.name ? g.last.summary : String(g.last.summary ?? '').slice(0, 420)}</pre>

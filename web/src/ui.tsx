@@ -299,9 +299,25 @@ export function AreaTrend({ data, label, format = fmtNum, height = 120 }: { data
   const line = data.map((_, i) => pt(i).join(',')).join(' ');
   const area = `0,${height} ${line} ${w},${height}`;
   const h = hover ?? -1;
+  // M5 (audit post-M4) : .area-wrap devient accessible au clavier avec un seul arrêt de tabulation
+  // (tabIndex=0), parcouru ensuite aux flèches ←/→ (Début/Fin avec Home/End) — volontairement différent du
+  // tabIndex individuel par point déjà en place sur .bars (ci-dessus), pour ne pas imposer une tabulation
+  // excessive quand la série compte de nombreux points (ex. 14 jours). L'aria-label du conteneur (déjà
+  // présent, inchangé) porte la description textuelle complète, donc un lecteur d'écran a toute l'information
+  // dès l'arrivée sur l'élément ; l'exploration aux flèches sert surtout à retrouver, au clavier, l'infobulle
+  // visuelle déjà existante au survol (parité avec l'expérience souris, sans changer data/calculs/rendu).
+  const moveHover = (delta: number) => setHover((hv) => { const base = hv ?? 0; return Math.max(0, Math.min(data.length - 1, base + delta)); });
+  const onAreaKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); moveHover(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); moveHover(-1); }
+    else if (e.key === 'Home') { e.preventDefault(); setHover(0); }
+    else if (e.key === 'End') { e.preventDefault(); setHover(data.length - 1); }
+  };
   return (
     <figure style={{ margin: 0 }} aria-label={label}>
       <div className="area-wrap" role="img" aria-label={`${label} : ${data.map((d) => `${d.k} ${format(d.v)}`).join(', ')}`}
+        tabIndex={0}
+        onFocus={() => setHover((hv) => hv ?? 0)} onBlur={() => setHover(null)} onKeyDown={onAreaKeyDown}
         onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * w; const i = Math.max(0, Math.min(data.length - 1, Math.round((x / w) * (data.length - 1)))); setHover(i); }}>
         <svg viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" style={{ width: '100%', height, display: 'block' }}>

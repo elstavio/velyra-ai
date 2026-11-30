@@ -7,7 +7,7 @@ import { Alert, AreaTrend, Bars, CountUp, Donut, Err, Field, Loading, Ring, Tabl
 // alignée sur la convention commune (strokeWidth 1.6 au lieu de 1.8 ; taille pilotée par CSS, voir
 // styles.css ".action-card .go svg", au lieu des attributs width/height={15} posés ici en JSX) — seule
 // incohérence relevée par l'audit M4, maintenant corrigée.
-import { IconArrow, IconChat, IconDocs, IconTrend } from './icons';
+import { IconArrow, IconChat, IconClose, IconDocs, IconDownload, IconTrend } from './icons';
 
 export interface Me { user: any; entitlements: any; region: string | null; currency: string | null; todo: string[] }
 
@@ -169,8 +169,11 @@ export function Chat({ reload }: { reload: () => void }) {
         <button className="btn primary" style={{ width: '100%' }} onClick={() => open(null)}>Nouvelle conversation</button>
         <div className="stack" style={{ marginTop: 12 }}>{list.length === 0 && <p className="tiny">Aucune conversation.</p>}
           {list.map((c: any) => <div key={c.id} className="row between"><button className="btn sm grow" style={{ justifyContent: 'flex-start', fontWeight: c.id === cid ? 800 : 500, overflow: 'hidden' }} onClick={() => open(c.id)}>{c.title || 'Sans titre'}</button>
-            <button className="btn sm" aria-label={`Télécharger ${c.title}`} title="Télécharger" onClick={() => download(`/api/conversations/${c.id}/export`, `conversation-${(c.title || 'sans-titre').replace(/[^\w.\-]+/g, '_').slice(0, 40)}.txt`)}>⭳</button>
-            <button className="btn sm danger" aria-label={`Supprimer ${c.title}`} onClick={async () => { await api(`/api/conversations/${c.id}`, { method: 'DELETE' }); if (c.id === cid) open(null); convs.reload(); }}>×</button></div>)}</div>
+            {/* M5 (audit post-M4) : glyphes Unicode ⭳/× remplacés par les icônes SVG centralisées (icons.tsx) ;
+                aria-label (déjà présent, inchangé) continue de porter le nom accessible du bouton, l'icône
+                étant purement décorative ici (aria-hidden) — mêmes fonctions télécharger/supprimer, inchangées. */}
+            <button className="btn sm" aria-label={`Télécharger ${c.title}`} title="Télécharger" onClick={() => download(`/api/conversations/${c.id}/export`, `conversation-${(c.title || 'sans-titre').replace(/[^\w.\-]+/g, '_').slice(0, 40)}.txt`)}><span aria-hidden="true" className="btn-icon"><IconDownload /></span></button>
+            <button className="btn sm danger" aria-label={`Supprimer ${c.title}`} onClick={async () => { await api(`/api/conversations/${c.id}`, { method: 'DELETE' }); if (c.id === cid) open(null); convs.reload(); }}><span aria-hidden="true" className="btn-icon"><IconClose /></span></button></div>)}</div>
       </aside>
       <section className="card">
         <div className="chatlog convo" aria-live="polite">
