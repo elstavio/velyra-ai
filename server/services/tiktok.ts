@@ -87,7 +87,7 @@ export async function importFromConnected(db: Db, user: UserRow, accountId: stri
   need();
   await own(db, user.id, accountId);
   await socialSvc.requireSocial(db, user);
-  const social = await db.get<any>(`SELECT * FROM social_accounts WHERE user_id=$1 AND platform='tiktok' ORDER BY created_at DESC LIMIT 1`, [user.id]);
+  const social = await db.get<any>(`SELECT * FROM social_accounts WHERE user_id=$1 AND platform='tiktok' AND status <> 'manual' ORDER BY created_at DESC LIMIT 1`, [user.id]);
   if (!social) throw bad('tiktok_not_connected', 'Aucun compte TikTok connecté. Connectez-le depuis « Réseaux sociaux » avant d\'importer vos vraies statistiques.');
   const t = await socialSvc.freshTokens(db, social);
   if (!t) throw bad('tiktok_reconnect', 'La connexion TikTok a expiré : reconnectez-la depuis « Réseaux sociaux ».');

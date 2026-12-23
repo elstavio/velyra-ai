@@ -89,7 +89,7 @@ function TikTokAccount({ id, me, onDelete }: { id: string; me: Me; onDelete: () 
           <button className="btn primary" disabled={imp.busy} onClick={() => imp.run(async () => { const r = await api(`/api/tiktok/accounts/${id}/import-connected`, { body: {} }); return r; }, 'Statistiques réelles importées.')}>Importer depuis mon compte TikTok connecté</button>
           <Err error={imp.error} />{imp.ok && <Alert kind="ok">{imp.ok}</Alert>}
           <p className="tiny" style={{ marginTop: 10 }}>Ou collez un tableau CSV à la place :</p>
-        </>) : (<p className="muted">Collez un tableau CSV (une ligne par vidéo), ou <a href="#/app/reseaux">connectez votre compte TikTok</a> (offre Social) pour importer vos vraies statistiques automatiquement. Colonnes obligatoires : date et vues.</p>)}
+        </>) : (<p className="muted">Collez un tableau CSV (une ligne par vidéo), ou <a href="#/app/relier/tiktok">connectez votre compte TikTok</a> (offre Social) pour importer vos vraies statistiques automatiquement. Colonnes obligatoires : date et vues.</p>)}
         <textarea aria-label="Données CSV" value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={CSV_EXAMPLE} style={{ minHeight: 120, fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '.85rem' }} />
         <div className="row" style={{ marginTop: 8 }}><label className="btn sm">Charger un fichier .csv<input type="file" accept=".csv,text/csv,text/plain" className="sr" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }} /></label>
           <button className="btn primary" disabled={a.busy || !csv.trim()} onClick={() => a.run(async () => { const r = await api(`/api/tiktok/accounts/${id}/posts`, { body: { csv } }); setCsv(''); return r; }, 'Vidéos ajoutées.')}>Importer le CSV</button></div>
@@ -129,12 +129,12 @@ export function Pricing({ me, cfg, reload }: { me: Me; cfg: any; reload: () => v
     location.href = r.paymentUrl;
   });
   return (
-    <div className="stack fadein"><h1 className="h1-page">Offres</h1>
+    <div className="stack fadein"><h1 className="h1-page">Offres</h1><p>L'analyse d'un compte est gratuite. <a href="#/app">Faites-la d'abord</a>, vous saurez si une offre vous est utile.</p>
       {cfg?.demoMode && <Alert kind="warn">Mode démonstration : aucun vrai paiement n'est effectué.</Alert>}
       <Field label="Votre pays"><select value={country} onChange={(e) => { setCountry(e.target.value); setMethod(''); }}><option value="">Choisir…</option>{(cfg?.countries ?? []).map((c: any) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></Field>
       {!country && <p className="muted">Choisissez votre pays pour voir les prix et les moyens de paiement.</p>}
       {country && d && (<>
-        <div className="grid">{d.plans.filter((x: any) => !isPack(x)).map((x: any) => (<button key={x.code} type="button" className={`card pick ${plan === x.code ? 'sel' : ''}`} onClick={() => setPlan(x.code)} aria-pressed={plan === x.code}>
+        <div className="grid">{d.plans.filter((x: any) => !isPack(x)).sort((x: any, y: any) => Number(y.features.includes('social')) - Number(x.features.includes('social'))).map((x: any) => (<button key={x.code} type="button" className={`card pick ${plan === x.code ? 'sel' : ''}`} onClick={() => setPlan(x.code)} aria-pressed={plan === x.code}>
           <h3>{x.name}</h3><p className="muted">{x.description}</p><div className="bignum sm">{x.price ? fmtMoney(x.price.amount, x.price.currency) : 'Prix indisponible'}</div><p className="tiny">pour {x.durationDays} jours, sans renouvellement automatique</p></button>))}</div>
         <h3>Jetons <span className="tiny">(1 jeton = 1 tâche IA · sans date d'expiration · consommés après votre abonnement et vos essais gratuits)</span></h3>
         <p className="tiny" style={{ marginTop: -6 }}>Solde actuel : <b>{fmtNum(me.entitlements.tokens ?? 0)}</b> jeton(s). Vous êtes prévenu par email quand il vous en reste 10 puis 0.</p>

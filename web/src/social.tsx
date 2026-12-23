@@ -1,84 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api } from './api';
-import { Alert, Err, Field, Loading, Modal, fmtDate, fmtNum, go, useAction, useAsync } from './ui';
-import type { Me } from './app1';
-// M4 : logos de marque fidèles et reconnaissables (bibliothèque SVG centralisée icons.tsx), en remplacement
-// des glyphes Unicode précédents (♪ ▶ f ◎ ✆) — voir le rapport d'audit M4 et icons.tsx pour le détail de
-// chaque logo (badge auto-contrasté à couleurs officielles, lisible en thème clair comme sombre).
-import { LogoFacebook, LogoInstagram, LogoTikTok, LogoWhatsApp, LogoYouTube, type IconCmp } from './icons';
+import { Alert, Err, Field, Loading, Modal, fmtDate, useAction, useAsync } from './ui';
+import { requete } from './comptes';
 
-const ICON: Record<string, IconCmp> = { tiktok: LogoTikTok, youtube: LogoYouTube, facebook: LogoFacebook, instagram: LogoInstagram, whatsapp: LogoWhatsApp };
 const KIND_LABEL: Record<string, string> = { plan: 'Plan de contenu sur 7 jours', ideas: '10 idées de contenu', script: 'Script vidéo court', caption: 'Légendes et hashtags', offer: 'Message de vente', analysis: 'Analyse de mes résultats' };
-const ERR: Record<string, string> = { etat_invalide: 'La connexion a expiré ou a déjà été utilisée. Recommencez.', refuse: 'Vous avez refusé l\'autorisation : rien n\'a été connecté.', offre: 'Votre offre Social n\'est plus active.', compte: 'Compte indisponible.', plateforme: 'Plateforme inconnue.', echec: 'La plateforme a refusé la connexion.' };
-
-function Hint() {
-  const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
-  if (q.get('connected')) return <Alert kind="ok">Connexion réussie ({q.get('n')} compte(s)). Cliquez sur « Actualiser les chiffres » pour voir vos statistiques.</Alert>;
-  if (q.get('error')) return <Alert kind="err">{ERR[q.get('error')!] ?? 'Erreur de connexion.'}{q.get('detail') ? ` (${q.get('detail')})` : ''}</Alert>;
-  return null;
+export function Creer({ reload }: { reload: () => void }) {
+  const pl = useAsync(() => api('/api/social/platforms')); const ac = useAsync(() => api('/api/social/accounts')); const d = pl.data as any; if (pl.loading || ac.loading) return <Loading />;
+  const n = ((ac.data as any)?.accounts ?? []).filter((x: any) => x.aiUse && x.metrics).length;
+  return <Studio entitled={!!d?.entitled} hasAccounts={n > 0} reload={reload} kinds={d?.kinds ?? Object.keys(KIND_LABEL)} />;
 }
-
-export function Social({ me, reload }: { me: Me; reload: () => void }) {
-  const pl = useAsync(() => api('/api/social/platforms')); const ac = useAsync(() => api('/api/social/accounts'));
-  const a = useAction(); const [wa, setWa] = useState({ phoneNumberId: '', token: '' }); const [showWa, setShowWa] = useState(false);
-  const entitled = !!(pl.data as any)?.entitled; const accounts = ((ac.data as any)?.accounts ?? []) as any[];
-  const connect = (p: string) => a.run(async () => { const r = await api(`/api/social/${p}/connect`, { body: {} }); location.href = r.url; });
-  useEffect(() => { void me; }, [me]);
-  if (pl.loading) return <Loading />;
-  return (
-    <div className="stack fadein">
-      <h1 className="h1-page">Réseaux sociaux</h1>
-      <Hint />
-      {!entitled && <div className="card"><h3>Offre « Velyra Social »</h3>
-        <p>Connectez vos comptes pour que l'agent Créateur de contenu travaille avec <b>vos vrais chiffres</b> (abonnés, vues, publications qui marchent) au lieu de conseils génériques. Incluse : tout Velyra Pro.</p>
-        <p className="tiny">Aucun résultat ni revenu n'est garanti : l'agent vous aide à mieux décider, il ne remplace ni votre travail ni les règles des plateformes.</p>
-        <a className="btn primary" href="#/offres">Voir l'offre Social</a></div>}
-      <div className="grid">{((pl.data as any)?.platforms ?? []).map((p: any) => {
-        const mine = accounts.filter((x) => x.platform === p.platform);
-        const Logo = ICON[p.platform];
-        return (<div className="card" key={p.platform}>
-          <h3><span aria-hidden="true" className="social-logo">{Logo && <Logo />}</span>{p.label}</h3>
-          {mine.length > 0 && <p className="tiny">{mine.length} compte(s) connecté(s)</p>}
-          {p.manual ? (<>
-            <p className="muted tiny">Se connecte avec l'identifiant du numéro et un jeton d'utilisateur système créés dans Meta Business (documentation WhatsApp Cloud API).</p>
-            <button className="btn" disabled={!entitled} onClick={() => setShowWa(!showWa)}>{showWa ? 'Fermer' : 'Connecter'}</button>
-          </>) : (<>
-            {!p.available && <p className="muted tiny">Pas encore activé par l'administrateur du service.</p>}
-            <button className="btn primary" disabled={!entitled || !p.available || a.busy} onClick={() => connect(p.platform)}>Connecter</button>
-          </>)}
-        </div>);
-      })}</div>
-      {showWa && entitled && <form className="card" onSubmit={(e) => { e.preventDefault(); a.run(async () => { await api('/api/social/whatsapp/connect', { body: wa }); setShowWa(false); setWa({ phoneNumberId: '', token: '' }); ac.reload(); }); }}>
-        <h3>Connecter WhatsApp Business</h3>
-        <Field label="Identifiant du numéro (Phone number ID)"><input inputMode="numeric" required value={wa.phoneNumberId} onChange={(e) => setWa({ ...wa, phoneNumberId: e.target.value })} /></Field>
-        <Field label="Jeton d'accès (utilisateur système)" hint="Chiffré sur nos serveurs, jamais affiché."><input type="password" autoComplete="off" required value={wa.token} onChange={(e) => setWa({ ...wa, token: e.target.value })} /></Field>
-        <button className="btn primary" disabled={a.busy}>Vérifier et connecter</button></form>}
-      <Err error={a.error} />
-      <h2 style={{ fontSize: '1.15rem' }}>Mes comptes connectés</h2>
-      {ac.loading ? <Loading /> : accounts.length === 0 ? <p className="muted">Aucun compte connecté pour le moment.</p> : accounts.map((x) => (
-        <div className="card" key={x.id}>
-          <div className="row between"><div><b>{x.label}</b> · {x.displayName}</div>
-            <div className="row">
-              {x.status === 'reconnect' && <span className="chip bad">reconnexion nécessaire</span>}{x.status === 'error' && <span className="chip warn">erreur temporaire</span>}{x.locked && <span className="chip warn">offre expirée</span>}
-              {x.platform !== 'whatsapp' && <button className="btn sm" disabled={a.busy || x.locked} onClick={() => a.run(async () => { await api(`/api/social/accounts/${x.id}/sync`, { body: {} }); ac.reload(); })}>Actualiser les chiffres</button>}
-              <button className="btn sm danger" onClick={() => { if (confirm('Déconnecter ce compte ? Les jetons seront supprimés et l\'accès révoqué chez la plateforme quand elle le permet.')) a.run(async () => { await api(`/api/social/accounts/${x.id}`, { method: 'DELETE' }); ac.reload(); }); }}>Déconnecter</button></div></div>
-          {x.lastError && <p className="tiny">{x.lastError}</p>}
-          {x.metrics ? <p className="tiny" style={{ marginBottom: 0 }}>Abonnés : <b>{x.metrics.followers != null ? fmtNum(x.metrics.followers) : '—'}</b> · Publications : <b>{x.metrics.posts != null ? fmtNum(x.metrics.posts) : '—'}</b>{x.metrics.views != null && <> · Vues : <b>{fmtNum(x.metrics.views)}</b></>} · Mis à jour {fmtDate(x.syncedAt)}</p> : x.platform !== 'whatsapp' && <p className="tiny" style={{ marginBottom: 0 }}>Pas encore de chiffres : cliquez sur « Actualiser les chiffres ».</p>}
-        </div>))}
-      <Studio entitled={entitled} hasAccounts={accounts.length > 0} reload={reload} kinds={(pl.data as any)?.kinds ?? Object.keys(KIND_LABEL)} />
-      <Drafts entitled={entitled} accounts={accounts} reload={reload} />
-      <p className="tiny">Rien n'est jamais publié sans votre double validation, pour chaque contenu. Les plateformes imposent à l'éditeur de Velyra AI une validation d'application ; tant qu'elle n'est pas obtenue, la connexion peut être limitée aux comptes testeurs.</p>
-    </div>
-  );
+export function Publier({ reload }: { reload: () => void }) {
+  const pl = useAsync(() => api('/api/social/platforms')); const ac = useAsync(() => api('/api/social/accounts')); if (pl.loading || ac.loading) return <Loading />;
+  if (!(pl.data as any)?.entitled) return (<div className="stack fadein comptes etroit"><h1 className="h1-page">Publier</h1><p>Velyra rédige des brouillons pour vos comptes. Chacun part seulement après vos deux accords, pour ce texte précis.</p><p>Cette partie est incluse dans l'offre Social. L'analyse de vos comptes reste gratuite.</p><div className="row"><a className="btn primary" href="#/offres">Voir l'offre et son prix</a><a className="btn" href="#/app/creer">Écrire un contenu</a></div></div>);
+  return <Drafts accounts={((ac.data as any)?.accounts ?? []).filter((x: any) => !x.manual)} reload={reload} />;
 }
 
 function Studio({ entitled, hasAccounts, reload, kinds }: { entitled: boolean; hasAccounts: boolean; reload: () => void; kinds: string[] }) {
-  const [f, setF] = useState({ profile: 'creator', platform: 'tiktok', kind: 'plan', topic: '', audience: '', goal: '' }); const a = useAction(); const [out, setOut] = useState<any>(null);
+  const q = requete(); const [f, setF] = useState({ profile: 'creator', platform: q.get('reseau') ?? 'tiktok', kind: q.get('type') ?? 'plan', topic: q.get('sujet') ?? '', audience: '', goal: '' }); const a = useAction(); const [out, setOut] = useState<any>(null);
   const hist = useAsync(() => api('/api/social/content')); const items = ((hist.data as any)?.items ?? []) as any[];
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
   return (
     <div className="stack">
-      <h2 style={{ fontSize: '1.15rem' }}>Studio contenu : agent « Créateur de contenu »</h2>
+      <h1 className="h1-page">Créer un contenu</h1>
       <form className="card" onSubmit={(e) => { e.preventDefault(); a.run(async () => { const r = await api('/api/social/content', { body: f }); setOut(r); hist.reload(); reload(); }); }}>
         <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>
           <Field label="Je suis"><select value={f.profile} onChange={(e) => set('profile', e.target.value)}><option value="creator">Créateur de contenu</option><option value="merchant">Commerçant</option></select></Field>
@@ -90,7 +33,7 @@ function Studio({ entitled, hasAccounts, reload, kinds }: { entitled: boolean; h
           <Field label="Public visé (facultatif)"><input maxLength={300} value={f.audience} onChange={(e) => set('audience', e.target.value)} /></Field>
           <Field label="Objectif (facultatif)"><input maxLength={300} value={f.goal} onChange={(e) => set('goal', e.target.value)} placeholder="Ex. : 20 commandes WhatsApp par semaine" /></Field>
         </div>
-        <p className="tiny">{entitled ? (hasAccounts ? 'L\'agent utilisera les chiffres de vos comptes connectés.' : 'Connectez un compte pour que l\'agent utilise vos vrais chiffres.') : 'Sans l\'offre Social, l\'agent ne voit pas vos chiffres (chaque demande utilise un essai gratuit ou votre abonnement).'}</p>
+        <p className="tiny">{entitled ? (hasAccounts ? 'L\'assistant s\'appuie sur les chiffres et l\'analyse de vos comptes.' : 'Reliez un compte et autorisez l\'assistant à lire ses chiffres pour des textes sur mesure.') : 'Chaque demande utilise une tâche d\'essai ou votre abonnement. Avec l\'offre Social, l\'assistant s\'appuie en plus sur vos chiffres.'}</p>
         <Err error={a.error} /><button className="btn primary" disabled={a.busy}>{a.busy ? 'Rédaction…' : 'Générer'}</button>
       </form>
       {out && <div className="card"><div className="row between"><h3 style={{ margin: 0 }}>Résultat</h3><button className="btn sm" onClick={() => navigator.clipboard?.writeText(out.output).catch(() => undefined)}>Copier</button></div>
@@ -102,18 +45,16 @@ function Studio({ entitled, hasAccounts, reload, kinds }: { entitled: boolean; h
     </div>
   );
 }
-void go;
 
 const PLAT = ['facebook', 'instagram', 'whatsapp', 'tiktok', 'youtube'];
 const ST: Record<string, [string, string]> = { draft: ['brouillon', 'warn'], publishing: ['en cours', 'warn'], published: ['publié', 'good'], failed: ['échec', 'bad'], manual_done: ['validé (publication manuelle)', 'good'] };
 
-function Drafts({ entitled, accounts, reload }: { entitled: boolean; accounts: any[]; reload: () => void }) {
+function Drafts({ accounts, reload }: { accounts: any[]; reload: () => void }) {
   const d = useAsync(() => api('/api/social/drafts')); const a = useAction(); const items = ((d.data as any)?.drafts ?? []) as any[]; const killed = !!(d.data as any)?.killed;
   const [g, setG] = useState({ platform: 'facebook', topic: '', count: 3, profile: 'merchant', accountId: '', recipient: '' }); const [review, setReview] = useState<any>(null);
-  if (!entitled) return null;
   return (
     <div className="stack">
-      <h2 style={{ fontSize: '1.15rem' }}>Publications : agent « Rédacteur »</h2>
+      <h1 className="h1-page">Publier</h1>
       <p className="tiny" style={{ margin: 0 }}>L'agent rédige des <b>brouillons</b>. Il ne publie jamais. Pour chaque publication vous devez : (1) relire le contenu exact, (2) autoriser, (3) confirmer l'avoir vérifié.</p>
       {killed && <Alert kind="warn">La publication est temporairement suspendue par l'administrateur.</Alert>}
       <form className="card" onSubmit={(e) => { e.preventDefault(); a.run(async () => { await api('/api/social/drafts/generate', { body: { ...g, accountId: g.accountId || undefined, recipient: g.platform === 'whatsapp' ? g.recipient : undefined } }); d.reload(); reload(); }); }}>

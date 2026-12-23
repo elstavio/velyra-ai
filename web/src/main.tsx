@@ -5,22 +5,24 @@ import { Forgot, Legal, Login, Register } from './public';
 import { EnTetePublic, Landing, PiedPublic } from './landing';
 import { ComplianceCenter, TransparencyBanner } from './compliance';
 import { Account as _A } from './app2';
-import { Agents, Chat, Dashboard, Documents, Memory, type Me } from './app1';
+import { Agents, Chat, Documents, Memory, type Me } from './app1';
+import { Accueil, Analyse, Outils, Relier } from './comptes';
 import { Account, Developer, Marketplace, PaymentReturn, Pricing, TikTok, Workflows } from './app2';
 import { ADMIN_GROUPS, AdminConsole, AdminLogin, TABS } from './admin';
-import { Social } from './social';
+import { Creer, Publier } from './social';
 import { ErrorBoundary, Loading, Modal, go, useHash } from './ui';
 // M4 : bibliothèque SVG centralisée (web/src/icons.tsx) — remplace les glyphes Unicode ci-dessous (NAV,
 // ADMIN_ICON, chevron) par des composants React. Voir icons.tsx pour la convention commune (20×20,
 // currentColor, etc.) et le rapport d'audit M4 pour la correspondance ancienne icône -> nouvelle icône.
 import {
-  IconAccount, IconAgents, IconAgentsAI, IconApi, IconChat, IconChevronDown, IconControls, IconDocs,
-  IconDot, IconFinances, IconFraud, IconHome, IconInsights, IconMarketplace, IconMemory, IconNetwork,
-  IconOffers, IconOverview, IconPayments, IconSecurity, IconSystem, IconTokens, IconUsers, IconWallet,
-  IconWorkflow, LogoTikTok, type IconCmp,
+  IconAccount, IconAgentsAI, IconChevronDown, IconControls, IconDot, IconFinances, IconFraud, IconInsights, IconMarketplace, IconNetwork,
+  IconOffers, IconOverview, IconPayments, IconSecurity, IconSystem, IconTokens, IconTrend, IconUsers, IconWallet, IconWorkflow, type IconCmp,
 } from './icons';
 
-const NAV: [string, string, IconCmp][] = [['/app', 'Accueil', IconHome], ['/app/chat', 'Discuter', IconChat], ['/app/memoire', 'Mémoire', IconMemory], ['/app/documents', 'Documents', IconDocs], ['/app/agents', 'Agents', IconAgents], ['/app/workflows', 'Workflows', IconWorkflow], ['/app/marketplace', 'Marketplace', IconMarketplace], ['/app/reseaux', 'Réseaux', IconNetwork], ['/app/tiktok', 'TikTok', LogoTikTok], ['/offres', 'Offres', IconOffers], ['/app/api', 'API', IconApi], ['/app/compte', 'Compte', IconAccount]];
+const NAV: [string, string, IconCmp][] = [['/app', 'Réseaux', IconTrend], ['/app/creer', 'Créer', IconInsights], ['/app/publier', 'Publier', IconNetwork], ['/app/outils', 'Outils', IconWorkflow], ['/offres', 'Offres', IconOffers], ['/app/compte', 'Compte', IconAccount]];
+/** Une page intérieure garde allumée l'entrée du menu dont elle dépend. */
+const SOUS_OUTILS = ['/app/chat', '/app/memoire', '/app/documents', '/app/agents', '/app/workflows', '/app/marketplace', '/app/tiktok', '/app/api'];
+const entree = (p: string) => (SOUS_OUTILS.includes(p) ? '/app/outils' : p.startsWith('/app/reseaux') || p.startsWith('/app/relier') ? '/app' : p);
 void _A;
 
 // M2 (Phase 4) : icônes de la barre mobile (.tabbar) pour les 15 sections admin, construites à partir
@@ -82,13 +84,13 @@ function Shell({ path, children, onLogout, admin }: { path: string; children: Re
         focus, ce qui serait correct pour eux mais pas pour un lien d'évitement clavier. */}
     <a className="skip-link" href="#contenu" onClick={allerAuContenu}>Aller au contenu</a>
     <header className="top"><div className="wrap"><a className="brand" href={onLogout ? (admin ? '#/admin' : '#/app') : '#/'}><i aria-hidden="true" />Velyra AI{admin ? ' · admin' : ''}</a>
-      {onLogout ? <>{!admin && <nav aria-label="Principal">{items.map(([p, l]) => <a key={p} href={`#${p}`} className={path === p ? 'on' : ''} aria-current={path === p ? 'page' : undefined}>{l}</a>)}</nav>}<span style={{ flex: 1 }} /></> : <span style={{ flex: 1 }} />}
+      {onLogout ? <>{!admin && <nav aria-label="Principal">{items.map(([p, l]) => <a key={p} href={`#${p}`} className={entree(path) === p ? 'on' : ''} aria-current={entree(path) === p ? 'page' : undefined}>{l}</a>)}</nav>}<span style={{ flex: 1 }} /></> : <span style={{ flex: 1 }} />}
       {onLogout ? (!admin && <button className="btn sm" onClick={onLogout}>Déconnexion</button>) : (!admin && <a className="btn sm" href="#/connexion">Connexion</a>)}</div></header>
     <main className="page" id="contenu" tabIndex={-1}>{!admin && <TransparencyBanner />}{children}</main>
     <footer className="wrap tiny" style={{ paddingBottom: onLogout ? 90 : 24 }}><a href="#/confidentialite">Confidentialité</a> · <a href="#/conditions">Conditions d'utilisation</a> · <a href="#/conformite">Centre de conformité</a></footer>
     {onLogout && (admin
       ? (() => { const ActiveIcon = active![2]; return <nav className="tabbar" aria-label="Navigation mobile"><button type="button" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><b aria-hidden="true"><ActiveIcon /></b>{active![1]}<span aria-hidden="true" className="chev"><IconChevronDown /></span></button></nav>; })()
-      : <nav className="tabbar" aria-label="Navigation mobile">{items.map(([p, l, Icon]) => <a key={p} href={`#${p}`} className={path === p ? 'on' : ''} aria-current={path === p ? 'page' : undefined}><b aria-hidden="true"><Icon /></b>{l}</a>)}</nav>)}
+      : <nav className="tabbar" aria-label="Navigation mobile">{items.map(([p, l, Icon]) => <a key={p} href={`#${p}`} className={entree(path) === p ? 'on' : ''} aria-current={entree(path) === p ? 'page' : undefined}><b aria-hidden="true"><Icon /></b>{l}</a>)}</nav>)}
     {admin && menuOpen && (
       <Modal onClose={() => setMenuOpen(false)} ariaLabel="Sections de l'administration">
         <h3 style={{ marginTop: 0 }}>Sections</h3>
@@ -156,12 +158,17 @@ function App() {
       case '/app/agents': return <Agents />;
       case '/app/workflows': return <Workflows />;
       case '/app/marketplace': return <Marketplace />;
-      case '/app/reseaux': return <Social me={me} reload={loadMe} />;
+      case '/app/creer': return <Creer key={hash} reload={loadMe} />;
+      case '/app/publier': return <Publier reload={loadMe} />;
+      case '/app/outils': return <Outils me={me} />;
       case '/app/tiktok': return <TikTok me={me} />;
       case '/offres': return <Pricing me={me} cfg={cfg} reload={loadMe} />;
       case '/app/api': return <Developer />;
       case '/app/compte': return <Account me={me} reload={loadMe} onLogout={logout} />;
-      default: return <Dashboard me={me} cfg={cfg} reload={loadMe} />;
+      default:
+        if (path.startsWith('/app/reseaux/')) return <Analyse key={path} id={path.slice(13)} me={me} cfg={cfg} />;
+        if (path.startsWith('/app/relier/')) return <Relier key={hash} p={path.slice(12)} me={me} />;
+        return <Accueil me={me} cfg={cfg} reload={loadMe} />;
     }
   })();
   return <Shell path={path} onLogout={logout}><div className="wrap">{page}</div></Shell>;

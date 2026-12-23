@@ -169,6 +169,10 @@ const statements: string[] = [
   `CREATE TABLE IF NOT EXISTS oauth_states (
     state_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, platform TEXT NOT NULL, expires_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS social_consents (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, platform TEXT NOT NULL, version TEXT NOT NULL, ai_use INTEGER NOT NULL, ip TEXT, created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS ix_social_consents ON social_consents(user_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS social_content (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, platform TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, output TEXT NOT NULL, created_at TEXT NOT NULL
   )`,
@@ -278,12 +282,16 @@ export async function migrate(db: Db): Promise<void> {
   await addColumn(db, 'doc_chunks', 'embedding', 'TEXT');
   await addColumn(db, 'doc_chunks', 'embedding_model', 'TEXT');
   await addColumn(db, 'documents', 'source', 'TEXT');
+  // Diagnostic des comptes : accord pour l'usage par l'IA et informations que la plateforme ne transmet pas, saisies par l'utilisateur.
+  await addColumn(db, 'social_accounts', 'ai_use', 'INTEGER');
+  await addColumn(db, 'social_accounts', 'declared', 'TEXT');
+  await addColumn(db, 'oauth_states', 'ai_use', 'INTEGER');
 }
 
 /** Tables exportées par la sauvegarde logique (ordre de restauration). */
 export const BACKUP_TABLES = [
   'users', 'plans', 'plan_prices', 'payments', 'subscriptions', 'wallets', 'wallet_ledger', 'payout_accounts', 'payouts',
-  'fraud_reports', 'security_events', 'ip_blocks', 'tasks', 'tiktok_accounts', 'tiktok_posts', 'tiktok_snapshots', 'social_accounts', 'social_snapshots', 'social_content', 'token_balances', 'token_ledger', 'social_posts', 'post_approvals', 'integrity_findings',
+  'fraud_reports', 'security_events', 'ip_blocks', 'tasks', 'tiktok_accounts', 'tiktok_posts', 'tiktok_snapshots', 'social_accounts', 'social_snapshots', 'social_consents', 'social_content', 'token_balances', 'token_ledger', 'social_posts', 'post_approvals', 'integrity_findings',
   'ai_proposals', 'ai_runs', 'agent_runs', 'settings', 'audit_log', 'known_devices',
   'agents', 'conversations', 'messages', 'memories', 'documents', 'doc_chunks', 'workflows', 'workflow_runs', 'marketplace_listings', 'api_keys',
   'honeypot_hits', 'payout_confirmations', 'webauthn_credentials',

@@ -35,6 +35,19 @@ export function PiedPublic() {
   </div></footer>);
 }
 
+/* ------------------------------------------------------------------ Programmes de monétisation ouverts dans un pays */
+const RESEAUX: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', facebook: 'Facebook', instagram: 'Instagram' };
+function Programmes({ cfg }: { cfg: any }) {
+  const liste: any[] = cfg?.countries ?? []; const [choix, setChoix] = useState(''); const pays = choix || (liste.length ? paysProbable(liste) : ''); const r = useAsync(() => api('/api/monetisation')); const d: any = r.data; const [ref, vu] = useVu<HTMLUListElement>('-20%');
+  const etat = (p: any): [string, string] => (!p.pays || pays === 'OTHER' || !pays ? ['À vérifier', 'doute'] : p.pays.includes(pays) ? [p.surInvitation ? 'Ouvert, sur invitation' : 'Ouvert', 'ouvert'] : ['Fermé', 'ferme']);
+  const n = (d?.programmes ?? []).filter((p: any) => etat(p)[1] === 'ouvert').length;
+  return (<section className="programmes-p"><div className="large">
+    <div className="tetiere"><Titre>Qui paie les créateurs, dans votre pays ?</Titre><label className="pays"><span>Votre pays</span><select value={pays} onChange={(e) => setChoix(e.target.value)}>{liste.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label></div>
+    <ul ref={ref} className={vu ? 'vu' : ''} aria-live="polite">{(d?.programmes ?? []).map((p: any, i: number) => { const [t, k] = etat(p); return <li key={p.id} style={{ ['--i' as any]: i }}><b>{RESEAUX[p.platform]}</b><span>{p.nom.replace(/^[^:]+: /, '').replace(/^./, (c: string) => c.toUpperCase())}</span><em key={t} className={k}>{t}</em></li>; })}</ul>
+    {d && <p className="note">{n === 0 && pays !== 'OTHER' ? 'Aucun programme confirmé ouvert ici. Un compte peut quand même rapporter par vos ventes et vos partenariats, et Velyra vous le dira franchement. ' : ''}D'après les pages officielles de chaque réseau, lues le {d.verifie.split('-').reverse().join('/')}. Il faut aussi remplir leurs conditions : l'analyse gratuite les vérifie avec vos chiffres.</p>}
+  </div></section>);
+}
+
 /* ------------------------------------------------------------------ Mémoire */
 interface Exemple { nom: string; demande: string; souvenirs: [string, string]; avec: [string, string]; sans: [string, string] }
 const EXEMPLES: Exemple[] = [
@@ -90,10 +103,10 @@ function Chaine() {
 
 /* ------------------------------------------------------------------ Outils */
 const OUTILS: [string, string, string][] = [
+  ['reseaux', 'Vos comptes', 'Reliez TikTok, Instagram, Facebook ou YouTube, ou recopiez vos chiffres. Vous voyez ce qui marche, ce qui bloque et par quoi commencer.'],
+  ['tiktok', 'Vos contenus', 'Plans de la semaine, scripts courts, légendes et messages de vente. Avec l’offre Social, ils partent de vos propres résultats.'],
   ['documents', 'Documents', 'Importez un PDF, un fichier Word ou du texte, puis retrouvez le passage qu’il vous faut. Jusqu’à 50 documents.'],
   ['agents', 'Agents', 'Créez un assistant par tâche : un pour les devis, un pour les réponses aux clients.'],
-  ['tiktok', 'TikTok', 'Saisissez vos chiffres ou importez un fichier CSV pour comprendre ce qui a marché. Sans promesse de viralité.'],
-  ['reseaux', 'Réseaux', 'Avec l’offre Social, reliez TikTok, YouTube, Facebook, Instagram et WhatsApp pour préparer vos contenus.'],
   ['marketplace', 'Marketplace', 'Installez un agent créé par un autre membre, ou proposez le vôtre. Chaque annonce est relue avant d’être publiée.'],
   ['api', 'API', 'Branchez Velyra sur votre propre site ou logiciel avec une clé personnelle.'],
 ];
@@ -114,10 +127,12 @@ function DoubleAccord() {
 
 /* ------------------------------------------------------------------ Prix */
 const QUESTIONS: [string, string][] = [
+  ['Que me dit l’analyse avant de payer\u00a0?', 'Si votre compte remplit les conditions officielles de monétisation, ce qui lui manque, et si vos résultats montrent une piste pour toucher plus de monde. Trois comptes sont inclus gratuitement.'],
+  ['Pouvez-vous garantir une vidéo virale\u00a0?', 'Non, personne ne le peut. Velyra repère ce qui a déjà marché chez vous et vous aide à le reproduire. Il ne vend ni abonnés ni faux j’aime.'],
+  ['Dois-je vous donner mon mot de passe\u00a0?', 'Jamais. La connexion se fait sur le site officiel du réseau. Vous pouvez aussi recopier vos chiffres sans rien relier.'],
   ['Les tâches gratuites demandent-elles une carte bancaire\u00a0?', 'Non. Elles demandent une adresse email et un numéro de téléphone confirmés, avec un seul compte par numéro.'],
   ['Dans quelle monnaie vais-je payer\u00a0?', 'Le prix s’affiche dans la monnaie du pays que vous choisissez. Si aucun prestataire de paiement ne l’accepte, le montant débité en dollars est indiqué à côté, avant de payer.'],
   ['L’abonnement se renouvelle-t-il tout seul\u00a0?', 'Une offre dure 30 jours à partir du paiement. Vous décidez ensuite de la reprendre ou non.'],
-  ['Puis-je effacer ce que Velyra a retenu\u00a0?', 'Oui, un par un et à tout moment, depuis la page Mémoire. Vous pouvez en garder 100 au maximum.'],
   ['L’assistant peut-il se tromper\u00a0?', 'Oui. Comme toute intelligence artificielle, il peut donner une réponse fausse. Relisez toujours avant d’envoyer, de publier ou de décider.'],
 ];
 const nombre = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
@@ -136,7 +151,7 @@ function Offres({ cfg }: { cfg: any }) {
   const liste: any[] = cfg?.countries ?? []; const [choix, setChoix] = useState(''); const pays = choix || (liste.length ? paysProbable(liste) : '');
   const r = useAsync(() => (pays ? api(`/api/plans?country=${pays}`) : Promise.resolve(null)), [pays]); const d: any = r.data; const [offre, setOffre] = useState('');
   const plans: any[] = d?.plans ?? []; const jetons = (p: any) => Number((p.features ?? []).find((f: string) => f.startsWith('tokens:'))?.slice(7)) || 0;
-  const rang = (p: any) => ((p.features ?? []).includes('platform') ? 0 : 1e12) + (p.price?.amount ?? 0); // l'accès à la plateforme d'abord, les options ensuite
+  const rang = (p: any) => ((p.features ?? []).includes('social') ? 0 : (p.features ?? []).includes('platform') ? 1e12 : 2e12) + (p.price?.amount ?? 0); // l'offre pour les réseaux d'abord, les options ensuite
   const abos = plans.filter((p) => !jetons(p)).sort((a, b) => rang(a) - rang(b)); const packs = plans.filter((p) => jetons(p) && p.price).sort((a, b) => jetons(a) - jetons(b));
   const p = abos.find((x) => x.code === offre) ?? abos[0];
   const parDevise = new Map<string, string[]>(); for (const m of d?.methods ?? []) if (m.available) parDevise.set(m.currency, [...(parDevise.get(m.currency) ?? []), m.id === 'card' ? 'carte bancaire' : m.label]);
@@ -155,15 +170,16 @@ function Offres({ cfg }: { cfg: any }) {
 }
 
 export function Landing({ cfg }: { cfg: any }) {
-  const n = cfg?.trialTasks ?? 5;
+
   return (<div className="site">
     <section className="ouverture"><div className="large">
-      <div className="mots"><Titre as="h1">L'assistant qui se souvient de votre travail.</Titre>
-        <p>Dites une fois ce que vous faites. Velyra s'en sert pour écrire à vos clients, chercher dans vos documents et enchaîner vos tâches.</p>
-        <div className="actions"><a className="bouton clair" href="#/inscription">Essayer {n} tâches gratuites</a><button type="button" className="lien" onClick={() => defiler('offres')}>Voir les prix</button></div></div>
+      <div className="mots"><Titre as="h1">Faites grandir vos réseaux, jusqu’à la monétisation.</Titre>
+        <p>Velyra analyse votre compte TikTok, Instagram, Facebook ou YouTube. Avant tout paiement, il vous dit si la monétisation est possible, ce qui manque, et ce qui peut faire décoller vos vidéos.</p>
+        <div className="actions"><a className="bouton clair" href="#/inscription">Analyser mon compte</a><button type="button" className="lien" onClick={() => defiler('offres')}>Voir les prix</button></div></div>
       <Points formes={['V', 'message', 'document', 'chaine', 'globe', 'coche']} label="Mettre l'animation en pause" />
     </div></section>
     <div className="avis"><TransparencyBanner /></div>
+    <Programmes cfg={cfg} />
     <Memoire />
     <Chaine />
     <section className="outils"><div className="large"><Titre>Tout le reste est au même endroit.</Titre><ul>{OUTILS.map((o) => <Outil key={o[0]} o={o} />)}</ul></div></section>
@@ -173,6 +189,6 @@ export function Landing({ cfg }: { cfg: any }) {
     </div></section>
     <Offres cfg={cfg} />
     <section className="questions"><div className="large"><Titre>Avant de commencer</Titre><div>{QUESTIONS.map(([q, r]) => <details key={q}><summary>{q}</summary><p>{r}</p></details>)}</div></div></section>
-    <section className="cloture"><Points formes={['globe']} /><div className="large"><Titre>Commencez par lui dire ce que vous faites.</Titre><a className="bouton clair" href="#/inscription">Essayer {n} tâches gratuites</a></div></section>
+    <section className="cloture"><Points formes={['globe']} /><div className="large"><Titre>Commencez par savoir où vous en êtes.</Titre><a className="bouton clair" href="#/inscription">Analyser mon compte</a></div></section>
   </div>);
 }

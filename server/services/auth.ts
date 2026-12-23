@@ -328,11 +328,12 @@ export async function deleteAccount(db: Db, user: UserRow, b: { password?: unkno
       await t.run(`DELETE FROM tiktok_posts WHERE account_id=$1`, [a.id]);
       await t.run(`DELETE FROM tiktok_snapshots WHERE account_id=$1`, [a.id]);
     }
+    await t.run(`DELETE FROM social_snapshots WHERE account_id IN (SELECT id FROM social_accounts WHERE user_id=$1)`, [user.id]);
     const convs = await t.query<{ id: string }>(`SELECT id FROM conversations WHERE user_id=$1`, [user.id]);
     for (const c of convs) await t.run(`DELETE FROM messages WHERE conversation_id=$1`, [c.id]);
     await t.run(`DELETE FROM marketplace_listings WHERE owner_id=$1`, [user.id]);
     for (const tbl of ['tiktok_accounts', 'tasks', 'sessions', 'otp_codes', 'known_devices', 'login_challenges', 'login_logs', 'fraud_reports', 'subscriptions',
-      'conversations', 'memories', 'documents', 'doc_chunks', 'agents', 'workflows', 'workflow_runs', 'api_keys'])
+      'conversations', 'memories', 'documents', 'doc_chunks', 'agents', 'workflows', 'workflow_runs', 'api_keys', 'social_accounts', 'social_consents', 'social_content', 'post_approvals', 'social_posts', 'oauth_states'])
       await t.run(`DELETE FROM ${tbl} WHERE user_id=$1`, [user.id]);
     await t.run(`UPDATE payments SET user_id=NULL WHERE user_id=$1`, [user.id]);
     await t.run(`UPDATE security_events SET user_id=NULL WHERE user_id=$1`, [user.id]); // le hash chaîné couvre user_id : voir note README

@@ -1,4 +1,5 @@
 @import './site.css';
+@import './comptes.css';
 :root{
   /* Chrome de marque — constant, ne bascule jamais avec le thème (barre du haut, bouton principal en mode clair) */
   --navy:#0b0d17; --navy-ink:#fff;
@@ -97,7 +98,7 @@ table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:t
 .top nav{display:none;gap:2px;margin-left:16px;flex-wrap:wrap} .top nav a{color:rgba(255,255,255,.72);text-decoration:none;padding:9px 11px;font-weight:600;font-size:.91rem;border-bottom:2px solid transparent;margin-bottom:-1px} .top nav a:hover{color:#fff} .top nav a.on{color:#fff;border-bottom-color:var(--gold-bright)}
 .top .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.28)} .top .btn:hover{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.06)}
 .tabbar{position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);overflow-x:auto}
-.tabbar a,.tabbar button{flex:1 0 64px;text-align:center;padding:8px 4px;font-size:.72rem;font-weight:650;text-decoration:none;color:var(--ink-2)} .tabbar a.on{color:var(--gold)}
+.tabbar a,.tabbar button{flex:1 0 56px;text-align:center;padding:8px 4px;font-size:.72rem;font-weight:650;text-decoration:none;color:var(--ink-2)} .tabbar a.on{color:var(--gold)}
 /* M4 : le glyphe Unicode (ex. ▦) qu'un <b> centrait auparavant via font-size/line-height est remplacé par
    une icône SVG (web/src/icons.tsx) ; .tabbar a b / .tabbar button b devient un conteneur flex qui centre
    l'icône — même empilement visuel « icône au-dessus du libellé » qu'avant (hérité du display:block d'un

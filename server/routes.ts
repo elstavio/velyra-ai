@@ -1,3 +1,4 @@
+import { PROGRAMMES, VERIFIE } from './data/monetisation.js';
 import { priceIn, ratesInfo } from './services/rates.js';
 import { config } from './config.js';
 import type { App } from './app.js';
@@ -92,7 +93,7 @@ export function buildRouter(app: App): Router {
   R.del('/api/account/sessions/:id', 'user', async (r) => { await auth.revokeSession(db, U(r).id, r.params.id); return { ok: true }; });
   R.post('/api/account/sessions/revoke-others', 'user', async (r) => { await auth.revokeAllSessions(db, U(r).id, r.session!.id); return { ok: true }; });
   R.post('/api/account/delete-code', 'user', async (r) => { await auth.requestAccountDeletionCode(db, U(r)); return { ok: true }; });
-  R.post('/api/account/delete', 'user', async (r) => { await auth.deleteAccount(db, U(r), r.body); return { ok: true }; });
+  R.post('/api/account/delete', 'user', async (r) => { const revoquer = await social.acces(db, U(r).id); await auth.deleteAccount(db, U(r), r.body); await revoquer(); return { ok: true }; });
   R.get('/api/account/export', 'user', async (r) => {
     const id = U(r).id;
     const data = {
@@ -101,6 +102,7 @@ export function buildRouter(app: App): Router {
       payments: await db.query(`SELECT provider_ref,plan_code,amount,currency,status,created_at FROM payments WHERE user_id=$1`, [id]),
       conversations: await db.query(`SELECT c.id,c.title,c.created_at FROM conversations c WHERE c.user_id=$1`, [id]),
       memories: await know.listMemories(db, id), documents: await know.listDocuments(db, id), agents: await db.query(`SELECT name,description,system_prompt FROM agents WHERE user_id=$1`, [id]),
+      reseaux: await social.listAccounts(db, U(r)), accords: await db.query(`SELECT platform,version,ai_use,created_at FROM social_consents WHERE user_id=$1 ORDER BY created_at`, [id]),
       loginHistory: await db.query(`SELECT ip,user_agent,success,created_at FROM login_logs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 200`, [id]),
     };
     return new Raw(200, JSON.stringify(data, null, 2), { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="velyra-mes-donnees.json"' });
@@ -263,9 +265,12 @@ export function buildRouter(app: App): Router {
   R.get('/api/tokens', 'user', async (r) => ({ balance: await tokenSvc.getBalance(db, U(r).id), history: await tokenSvc.history(db, U(r).id) }));
 
   // ============================================================ Réseaux sociaux (offre « Social »)
-  R.get('/api/social/platforms', 'user', async (r) => ({ platforms: social.platformStatus(), kinds: social.CONTENT_KINDS, entitled: (await ent.getEntitlements(db, U(r))).socialAccess }));
-  R.post('/api/social/whatsapp/connect', 'user', async (r) => social.connectWhatsapp(db, U(r), r.body));
-  R.post('/api/social/:platform/connect', 'user', async (r) => social.startConnect(db, U(r), r.params.platform));
+  R.get('/api/monetisation', 'none', () => ({ verifie: VERIFIE, programmes: PROGRAMMES }));
+  R.get('/api/social/platforms', 'user', async (r) => ({ platforms: social.platformStatus(), kinds: social.CONTENT_KINDS, accord: social.ACCORD, entitled: (await ent.getEntitlements(db, U(r))).socialAccess }));
+  R.post('/api/social/whatsapp/connect', 'user', async (r) => social.connectWhatsapp(db, U(r), r.body, r.ip));
+  R.post('/api/social/manual', 'user', (r) => social.saveManual(db, U(r), r.body, r.ip));
+  R.put('/api/social/accounts/:id/settings', 'user', (r) => social.updateSettings(db, U(r), r.params.id, r.body));
+  R.post('/api/social/:platform/connect', 'user', async (r) => social.startConnect(db, U(r), r.params.platform, r.body, r.ip));
   R.get('/api/social/callback/:platform', 'none', async (r) => redirect(await social.handleCallback(db, r.params.platform, r.query)));
   R.get('/api/social/accounts', 'user', async (r) => ({ accounts: await social.listAccounts(db, U(r)) }));
   R.post('/api/social/accounts/:id/sync', 'user', (r) => social.syncAccount(db, U(r), r.params.id));

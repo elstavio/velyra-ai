@@ -1,95 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, download } from './api';
-import { Alert, AreaTrend, Bars, CountUp, Donut, Err, Field, Loading, Ring, Table, fmtDate, fmtNum, go, useAction, useAsync } from './ui';
-// M4 : IconChat/IconTrend/IconDocs/IconArrow centralisées dans web/src/icons.tsx (bibliothèque SVG
-// commune à toute l'application) — précédemment définies localement ici, seules icônes SVG déjà présentes
-// avant M4 et prises comme référence de style pour l'ensemble du système d'icônes. IconArrow est désormais
-// alignée sur la convention commune (strokeWidth 1.6 au lieu de 1.8 ; taille pilotée par CSS, voir
-// styles.css ".action-card .go svg", au lieu des attributs width/height={15} posés ici en JSX) — seule
-// incohérence relevée par l'audit M4, maintenant corrigée.
-import { IconArrow, IconChat, IconClose, IconDocs, IconDownload, IconTrend } from './icons';
+import { Alert, Bars, Err, Field, Loading, Table, fmtDate, go, useAction, useAsync } from './ui';
+import { IconClose, IconDownload } from './icons';
 
 export interface Me { user: any; entitlements: any; region: string | null; currency: string | null; todo: string[] }
 
-const KIND_LABEL: Record<string, string> = { chat: 'Conversations IA', workflow_step: 'Étapes de workflow', tiktok_analysis: 'Analyses TikTok' };
-const label = (k: string) => KIND_LABEL[k] ?? k;
-
-/* ------------------------------------------------------------------ Tableau de bord + démarrage */
-export function Dashboard({ me, cfg, reload }: { me: Me; cfg: any; reload: () => void }) {
-  const e = me.entitlements; const pct = Math.round((e.trialsRemaining / e.trialsTotal) * 100);
-  const t = useAsync(() => api('/api/tasks?limit=300'));
-  const tasks: any[] = (t.data as any)?.tasks ?? [];
-
-  // Tendance sur 14 jours, calculée côté client à partir des tâches déjà chargées — aucune requête supplémentaire.
-  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (13 - i)); return d.toISOString().slice(0, 10); });
-  const byDay = Object.fromEntries(days.map((d) => [d, 0]));
-  for (const x of tasks) { const d = String(x.created_at).slice(0, 10); if (d in byDay) byDay[d]++; }
-  const trend = days.map((d) => ({ k: new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }), v: byDay[d] }));
-  const trendTotal = trend.reduce((s, d) => s + d.v, 0);
-
-  // Répartition réelle par type de tâche — seulement affichée s'il y a effectivement de quoi la montrer.
-  const byKind: Record<string, number> = {};
-  for (const x of tasks) byKind[x.kind] = (byKind[x.kind] ?? 0) + 1;
-  const breakdown = Object.entries(byKind).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ k: label(k), v }));
-
-  let i = 0; const d = () => ({ '--d': i++ } as CSSProperties);
-  return (
-    <div className="stack fadein">
-      <h1 style={{ fontSize: '1.6rem' }}>Bonjour</h1>
-      {me.todo.length > 0 && <Onboarding me={me} cfg={cfg} reload={reload} />}
-
-      <div className="grid">
-        <div className="card stagger row" style={d()}>
-          {e.platformAccess ? (
-            <Ring pct={100} big="Actif" small="abonné" />
-          ) : (
-            <Ring pct={pct} big={<CountUp value={e.trialsRemaining} />} small={`/ ${e.trialsTotal} essais`} />
-          )}
-          <div style={{ flex: 1, minWidth: 140 }}>
-            {e.platformAccess ? <p className="muted" style={{ margin: 0 }}>Accès complet jusqu'au {fmtDate(e.subscriptions[0]?.endsAt)}. Usage équitable : 300 tâches par jour.</p>
-              : <>
-                <p className="muted" style={{ margin: 0 }}>tâches d'essai gratuites restantes</p>
-                {e.trialsRemaining === 0 && <p style={{ marginTop: 10 }}><a className="btn primary sm" href="#/offres">Choisir une offre</a></p>}
-              </>}
-          </div>
-        </div>
-        <a className="card stagger" style={d()} href="#/offres">
-          <div className="bignum"><CountUp value={e.tokens ?? 0} /></div>
-          <p className="muted" style={{ margin: 0 }}>jetons (sans expiration) · <span style={{ color: 'var(--gold)', fontWeight: 650 }}>recharger →</span></p>
-        </a>
-      </div>
-
-      <div className="grid">
-        <a className="card action-card stagger" style={d()} href="#/app/chat"><span className="glyph"><IconChat /></span><h3>Discuter avec l'IA</h3><p className="muted" style={{ margin: 0 }}>Une tâche par message envoyé.</p><span className="go"><IconArrow /></span></a>
-        <a className="card action-card stagger" style={d()} href="#/app/tiktok"><span className="glyph"><IconTrend /></span><h3>Analyser mon TikTok</h3><p className="muted" style={{ margin: 0 }}>Avec vos propres chiffres, sans connexion à TikTok.</p><span className="go"><IconArrow /></span></a>
-        <a className="card action-card stagger" style={d()} href="#/app/documents"><span className="glyph"><IconDocs /></span><h3>Mes documents</h3><p className="muted" style={{ margin: 0 }}>Importez du texte, puis cherchez dedans.</p><span className="go"><IconArrow /></span></a>
-      </div>
-
-      {trendTotal > 0 && (
-        <div className="card stagger" style={d()}>
-          <div className="row between"><h3>Activité — 14 derniers jours</h3><span className="tiny">{trendTotal} tâche{trendTotal > 1 ? 's' : ''}</span></div>
-          <AreaTrend label="Tâches par jour" data={trend} />
-        </div>
-      )}
-
-      {breakdown.length > 1 && (
-        <div className="card stagger" style={d()}>
-          <h3>Répartition par type</h3>
-          <Donut label="Répartition des tâches par type" data={breakdown} />
-        </div>
-      )}
-
-      <div className="stagger" style={d()}><RecentTasks tasks={tasks} loading={t.loading} /></div>
-    </div>
-  );
-}
-
-function RecentTasks({ tasks, loading }: { tasks: any[]; loading: boolean }) {
-  if (loading && !tasks.length) return <div className="card"><Loading /></div>;
-  return <div className="card"><h3>Activité récente</h3><Table head={['Date', 'Service', 'Facturation', 'État']} rows={tasks.slice(0, 8).map((x: any) => [fmtDate(x.created_at), label(x.kind), x.billing === 'trial' ? 'essai gratuit' : 'abonnement', x.status])} empty="Aucune tâche pour l'instant. Envoyez votre premier message à l'IA." /></div>;
-}
-
-function Onboarding({ me, cfg, reload }: { me: Me; cfg: any; reload: () => void }) {
+export function Onboarding({ me, cfg, reload }: { me: Me; cfg: any; reload: () => void }) {
   return (
     <div className="card stack" style={{ borderColor: 'var(--gold-bright)' }}>
       <h2>Terminez l'activation de votre compte</h2>
