@@ -71,6 +71,9 @@ export const config = {
    * Beaucoup plus haut en test : les suites de tests appellent l'API en rafale légitime sur une IP partagée. */
   apiBurstPerIpPerSecond: num('RL_API_BURST_PER_IP_SEC', isTest ? 100_000 : 15),
   apiBurstWindowMs: num('RL_API_BURST_WINDOW_MS', 2000),
+  /** Fichiers statiques /assets/ : mêmes fenêtres, plafonds dix fois plus larges, sans jamais être illimités. */
+  assetBurstPerIp: num('RL_ASSET_BURST_PER_IP', 150),
+  assetPerIpPerMinute: num('RL_ASSET_PER_IP_MIN', 2400),
   /** Au-delà de ce nombre de comptes créés depuis une même IP en 15 min -> vérification supplémentaire (jamais de blocage VPN). */
   signupBurstThreshold: num('SIGNUP_BURST_THRESHOLD', 5),
 

@@ -56,7 +56,7 @@ main:focus{outline:none}
 .modal.wide{max-width:720px}
 label.f{display:block;font-weight:600;font-size:.92rem;margin-bottom:12px}
 label.f>span{display:block;margin-bottom:5px;color:var(--ink-2);font-weight:600}
-input[type=text],input[type=email],input[type=password],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);min-height:44px;transition:border-color .12s ease}
+input:not([type]),input[type=text],input[type=email],input[type=password],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);min-height:44px;transition:border-color .12s ease}
 textarea{min-height:96px;resize:vertical} input:focus,select:focus,textarea:focus{border-color:var(--gold-bright);outline:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:var(--radius-sm);border:1.5px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600;text-decoration:none;color:var(--ink);transition:border-color .12s ease,background-color .12s ease}
 .btn:hover{border-color:var(--ink-3)}
@@ -267,3 +267,16 @@ code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85re
 
 @media(prefers-reduced-motion:reduce){.action-card,.card,.btn{transition:none}}
 @media(prefers-reduced-motion:no-preference){.fadein{animation:fi .25s ease-out}@keyframes fi{from{opacity:0}to{opacity:1}}}
+
+/* Console admin sur grand écran : la même nav groupée passe en colonne à gauche, pour que les données commencent en haut. */
+@media(min-width:1080px){
+  .admin-console{max-width:1320px;display:grid;grid-template-columns:196px minmax(0,1fr);column-gap:36px;align-items:start}
+  .admin-console>*{grid-column:2;min-width:0}
+  .admin-console>.row:first-child{grid-column:1/-1;margin-bottom:18px}
+  .admin-console>.admin-top-tabs{grid-column:1;grid-row:2;position:sticky;top:84px;flex-direction:column;flex-wrap:nowrap;gap:1px;border-bottom:0;margin:0}
+  .admin-top-tabs .admin-nav-group{flex-basis:auto;padding-left:12px}
+  .admin-top-tabs a{padding:8px 12px;margin:0;border-bottom:0;border-radius:8px}
+  .admin-top-tabs a:hover{background:rgba(35,64,216,.07)}
+  .admin-top-tabs a.on{background:#2340d8;color:#fff}
+  .admin-console .bars i{background:#2340d8}
+}

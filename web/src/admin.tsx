@@ -72,7 +72,7 @@ export function AdminConsole({ tab, onLogout }: { tab: string; onLogout: () => v
   // choix du panneau — le composant concerné (ex. Security) lit lui-même le sous-chemin complet dans "tab".
   const section = tab.split('/')[0];
   return (
-    <div className="wrap fadein" style={{ paddingTop: 18, paddingBottom: 60 }}>
+    <div className="wrap fadein admin-console" style={{ paddingTop: 18, paddingBottom: 60 }}>
       <div className="row between"><h1 className="h1-page">Administration</h1><div className="row"><span className="tiny">{(me.data as any)?.email}</span><button className="btn sm" onClick={async () => { await api('/api/admin/auth/logout', { method: 'POST', body: {}, admin: true }).catch(() => undefined); tokens.setAdmin(null); onLogout(); go('/admin/connexion'); }}>Déconnexion</button></div></div>
       {/* M2-correction : classe admin-top-tabs ajoutée uniquement pour que styles.css puisse masquer cette
           nav sur mobile (<860px), où elle fait désormais doublon avec le bouton+menu unique de .tabbar
