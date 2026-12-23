@@ -1,3 +1,5 @@
+import { CINETPAY_CURRENCIES } from '../data/regions.js';
+import { ratesInfo } from './rates.js';
 import type { Db } from '../db/index.js';
 import { nowIso, uid, HttpError, bad, parseJson, str } from '../lib/util.js';
 import { revokeAllSessions } from './auth.js';
@@ -117,7 +119,8 @@ export async function walletOverview(db: Db) {
 export async function setPlanPrice(db: Db, adminId: string, planCode: string, currency: string, amount: number) {
   if (!/^[A-Z]{3}$/.test(currency)) throw bad('invalid_currency', 'Devise invalide');
   if (!Number.isInteger(amount) || amount <= 0) throw bad('invalid_amount', 'Montant invalide');
-  if (currency !== 'USD' && currency !== 'EUR' && amount % 5 !== 0) throw bad('invalid_amount', 'Le montant doit être un multiple de 5 (exigence CinetPay hors USD)');
+  if (!ratesInfo().rates[currency]) throw bad('invalid_currency', 'Devise inconnue');
+  if (currency !== 'USD' && CINETPAY_CURRENCIES.has(currency) && amount % 5 !== 0) throw bad('invalid_amount', 'Le montant doit être un multiple de 5 (exigence CinetPay hors USD)');
   const plan = await db.get(`SELECT code FROM plans WHERE code=$1`, [planCode]);
   if (!plan) throw new HttpError(404, 'not_found', 'Offre inconnue');
   await db.run(`INSERT INTO plan_prices (plan_code,currency,amount) VALUES ($1,$2,$3) ON CONFLICT (plan_code,currency) DO UPDATE SET amount=excluded.amount`, [planCode, currency, amount]);

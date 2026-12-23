@@ -215,3 +215,23 @@ test('sans compte de réception configuré : fonds conservés dans le wallet, pa
   const p = await t.db.get<any>(`SELECT p.status, p.attempts, p.last_error FROM payouts p JOIN payments y ON y.id=p.payment_id WHERE y.provider_ref=$1`, [ref]);
   assert.equal(p.status, 'pending'); assert.equal(p.attempts, 0); assert.match(p.last_error, /compte/i);
 });
+
+test('monnaie du pays : prix fixé, sinon converti ; débit en dollars annoncé quand CinetPay ne prend pas la monnaie', async () => {
+  const lire = async (c: string) => (await t.call('GET', `/api/plans?country=${c}`)).body; const pro = (d: any) => d.plans.find((p: any) => p.code === 'pro');
+  const ci = await lire('CI'); assert.deepEqual(pro(ci).price, { amount: 5000, currency: 'XOF', converted: false });
+  const gh = await lire('GH'); assert.equal(pro(gh).price.currency, 'GHS'); assert.equal(pro(gh).price.converted, true);
+  assert.ok(gh.methods.every((m: any) => m.currency === 'USD')); assert.equal(pro(gh).charges.USD, 9);
+  assert.ok((await lire('CD')).plans.every((p: any) => p.price.currency === 'CDF' && p.price.amount % 5 === 0), 'jetons compris');
+  const u = await t.user({ country: 'GH' }); const co = await checkout(u, { planCode: 'pro', country: 'GH', method: 'mtn' });
+  assert.equal(co.body.amount, 9); assert.equal(co.body.currency, 'USD');
+  const adm = await t.admin(); const put = (body: any) => t.call('PUT', '/api/admin/plans/pro/price', { body, token: adm.token, ip: adm.ip, device: adm.device });
+  assert.equal((await put({ currency: 'GHS', amount: 99 })).status, 200); assert.equal((await put({ currency: 'ZZZ', amount: 99 })).status, 400);
+  assert.deepEqual(pro(await lire('GH')).price, { amount: 99, currency: 'GHS', converted: false });
+});
+
+test('taux de change : lecture du jour, valeurs aberrantes ignorées', async () => {
+  const { refreshRates, ratesInfo, roundPrice } = await import('../server/services/rates.js'); const avant = { ...ratesInfo().rates };
+  await refreshRates((async () => new Response(JSON.stringify({ date: '2099-01-01', usd: { ghs: avant.GHS * 1.1, kes: avant.KES * 50, mad: -3 } }))) as any);
+  const r = ratesInfo(); assert.equal(r.date, '2099-01-01'); assert.ok(Math.abs(r.rates.GHS - avant.GHS * 1.1) < 1e-9); assert.equal(r.rates.KES, avant.KES); assert.equal(r.rates.MAD, avant.MAD);
+  assert.deepEqual([99.3, 1163, 0.2, 23456].map(roundPrice), [99, 1150, 1, 23500]);
+});

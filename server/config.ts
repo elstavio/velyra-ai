@@ -62,6 +62,9 @@ export const config = {
   otpTtlMinutes: num('OTP_TTL_MINUTES', 10),
   otpMaxAttempts: 5,
 
+  /** Taux de change du jour, pour convertir les prix que vous n'avez pas fixés dans une monnaie. */
+  ratesUrl: process.env.RATES_URL || 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
+
   // Limitation de débit (§2 et §8)
   signupPerIpPerHour: num('RL_SIGNUP_PER_IP_HOUR', 20),
   loginPerIpPer10Min: num('RL_LOGIN_PER_IP_10MIN', 20),

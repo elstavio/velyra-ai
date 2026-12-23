@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, tokens } from './api';
 import { Alert, Field, go, msg, useAction, useAsync } from './ui';
-import { Lisiere, metierChoisi } from './landing';
-import { Pagne, metierDe } from './pagne';
+import { Points } from './points';
 
 function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
-  const t = metierChoisi(); const m = metierDe(t); // le pagne choisi à l'accueil suit le visiteur jusqu'ici
-  return <div className="seuil"><Pagne m={m} texte={t || m.nom} /><div className="card"><h2>{title}</h2>{children}</div><Lisiere texte={t || m.nom} /></div>;
+  return <div className="seuil"><div className="volet"><Points formes={['V', 'globe']} label="Mettre l'animation en pause" /></div><div className="card"><h2>{title}</h2>{children}</div></div>;
 }
 
 export function Login({ cfg, onAuth }: { cfg: any; onAuth: () => void }) {

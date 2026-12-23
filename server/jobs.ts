@@ -9,6 +9,7 @@ import * as payouts from './services/payouts.js';
 import { runInsights } from './services/insights.js';
 import { runDaily } from './services/sysagents.js';
 import { purgeExpiredBlocks } from './services/security.js';
+import { refreshRates } from './services/rates.js';
 import { purgeHoneypot } from './services/honeypot.js';
 
 /** Tâches planifiées (une seule instance du serveur doit les exécuter). Chaque tâche isole ses erreurs. */
@@ -43,6 +44,8 @@ export function startJobs(app: App): () => void {
   every(1_800_000, 'integrity', async () => { await runIntegrity(db, 'schedule'); });
   // Nettoyage anti-intrusion : blocages IP expirés + purge des informations captées par le piège (honeypot) au-delà de la rétention configurée.
   every(3_600_000, 'security-cleanup', async () => { await purgeExpiredBlocks(db); await purgeHoneypot(db); });
+  every(12 * 3_600_000, 'exchange-rates', () => refreshRates());
+  refreshRates().catch((e) => ops.recordError(db, e, 'job:exchange-rates'));
   const boot = setTimeout(() => { runDaily(db, 'startup').catch((e) => ops.recordError(db, e, 'job:system-agents-startup')); }, 45_000);
   boot.unref(); timers.push(boot as unknown as NodeJS.Timeout);
   void config; void nowIso;

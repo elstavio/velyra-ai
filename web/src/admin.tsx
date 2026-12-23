@@ -272,10 +272,12 @@ function Moderation() {
 
 function Plans() {
   const p = useAsync(() => api('/api/admin/plans', A)); const a = useAction(); const [edit, setEdit] = useState<Record<string, string>>({});
-  return (<div className="stack"><Alert kind="warn">Les prix par défaut sont des exemples. Fixez les vôtres : en dehors du dollar, le montant doit être un multiple de 5 (exigence de l'agrégateur CinetPay).</Alert><Err error={a.error || p.error} />
+  return (<div className="stack"><Alert kind="warn">Les prix par défaut sont des exemples. Fixez les vôtres. En XOF, XAF, CDF et GNF, le montant doit être un multiple de 5 (exigence de CinetPay). Dans les autres monnaies, le prix est converti au taux du {(p.data as any)?.ratesDate ?? 'jour'} tant que vous ne le fixez pas.</Alert><Err error={a.error || p.error} />
     {((p.data as any)?.plans ?? []).map((pl: any) => <div className="card" key={pl.code}><h3>{pl.name} <span className="tiny">({pl.code})</span></h3>
       <div className="grid">{pl.prices.map((pr: any) => { const k = `${pl.code}:${pr.currency}`; return <form key={k} className="row" onSubmit={(e) => { e.preventDefault(); a.run(async () => { await api(`/api/admin/plans/${pl.code}/price`, { method: 'PUT', body: { currency: pr.currency, amount: Number(edit[k] ?? pr.amount) }, admin: true }); p.reload(); }, 'Prix enregistré.'); }}>
-        <label className="row grow"><b style={{ width: 40 }}>{pr.currency}</b><input type="number" min={1} aria-label={`Prix en ${pr.currency}`} value={edit[k] ?? pr.amount} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} /></label><button className="btn sm">Enregistrer</button></form>; })}</div></div>)}
+        <label className="row grow"><b style={{ width: 40 }}>{pr.currency}</b><input type="number" min={1} aria-label={`Prix en ${pr.currency}`} value={edit[k] ?? pr.amount} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} /></label><button className="btn sm">Enregistrer</button></form>; })}</div>
+      <form className="row" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const k = String(f.get('devise')); const v = pl.converted.find((x: any) => x.currency === k); a.run(async () => { await api(`/api/admin/plans/${pl.code}/price`, { method: 'PUT', body: { currency: k, amount: Number(f.get('montant') || v?.amount) }, admin: true }); p.reload(); }, 'Prix enregistré.'); e.currentTarget.reset(); }}>
+        <select name="devise" aria-label={`Autre monnaie pour ${pl.name}`} className="grow">{pl.converted.map((x: any) => <option key={x.currency} value={x.currency}>{x.currency} : {x.amount.toLocaleString('fr-FR')} (converti)</option>)}</select><input name="montant" type="number" min={1} className="grow" aria-label="Votre prix" placeholder="Votre prix" /><button className="btn sm">Fixer ce prix</button></form></div>)}
     {a.ok && <Alert kind="ok">{a.ok}</Alert>}</div>);
 }
 

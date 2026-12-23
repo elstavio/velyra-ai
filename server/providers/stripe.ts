@@ -8,7 +8,8 @@ import type { InitParams, PaymentProvider, VerifyResult } from './types.js';
 // « Apple Pay » (le Checkout hébergé affiche Apple Pay sans configuration supplémentaire).
 // Montants : Stripe attend la plus petite unité de la devise (centimes pour EUR/USD) ; nos prix sont en unités entières.
 
-const ZERO_DECIMAL = new Set(['XOF', 'XAF', 'GNF', 'JPY', 'KRW']); // inutilisées avec Stripe ici, par prudence
+// Devises sans décimales chez Stripe. ISK et UGX n'y sont pas : la documentation demande de les envoyer multipliées par 100.
+const ZERO_DECIMAL = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'VND', 'VUV', 'XAF', 'XOF', 'XPF']);
 export const toMinor = (amount: number, currency: string) => (ZERO_DECIMAL.has(currency.toUpperCase()) ? amount : amount * 100);
 export const fromMinor = (minor: number, currency: string) => (ZERO_DECIMAL.has(currency.toUpperCase()) ? minor : minor / 100);
 

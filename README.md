@@ -29,7 +29,11 @@ En dehors de la production : paiements **simulés** (page « Simuler un paiement
 Mot de passe admin : 16 caractères minimum (majuscule, minuscule, chiffre, symbole). L'administration est à `/#/admin/connexion` : mot de passe → configuration de l'application d'authentification (TOTP) → 10 codes de secours affichés **une seule fois** → code email si nouvel appareil/réseau. Après le premier démarrage, **supprimez `ADMIN_INITIAL_PASSWORD`** de l'environnement.
 
 ## Site public
-L'accueil (`web/src/landing.tsx`, `web/src/site.css`) compose un pagne wax à partir du métier du visiteur (`web/src/pagne.tsx`, SVG généré, aucune image externe). Pour ajouter un métier : une entrée dans `METIERS` et, au besoin, un objet dans `OBJETS`. Le métier saisi reste dans le navigateur. Les polices Gabarito et Hanken Grotesk (licence OFL) sont hébergées dans `web/public/assets/fonts`, car la CSP bloque Google Fonts.
+L'accueil (`web/src/landing.tsx`, `web/src/site.css`) repose sur un nuage de points en relief qui se réorganise en formes (`web/src/points.tsx`, canvas, sans bibliothèque ni image). Toutes les animations s'arrêtent si le visiteur demande moins de mouvement. La police Host Grotesk (licence OFL) est hébergée dans `web/public/assets/fonts`, car la CSP bloque Google Fonts.
+
+### Monnaies
+
+Chaque pays affiche sa monnaie (`server/data/regions.ts`). Le prix est celui fixé dans Admin › Offres et prix, sinon une conversion arrondie au taux du jour (`server/services/rates.ts`, source `RATES_URL`, taux de secours dans `server/data/rates.ts`). Quand ni CinetPay ni Stripe n'accepte la monnaie, le paiement est débité en dollars et le montant est affiché avant de payer. Sans clé Stripe, seules XOF, XAF, CDF, GNF et USD peuvent être débitées.
 
 ## Déploiement gratuit
 
@@ -52,7 +56,7 @@ L'accueil (`web/src/landing.tsx`, `web/src/site.css`) compose un pagne wax à pa
 
 ## Ce qui est testé / non testé
 
-**Testé (automatisé)** — 141 tests Node, tous passent (dont : module Social avec faux serveurs TikTok/Google/Meta/WhatsApp, connexion Apple avec faux jeton signé, code email, Stripe avec faux serveur et signature de webhook, requête OpenAI Responses avec faux serveur, 6 agents + superviseur) : hachage/chiffrement/TOTP (vecteurs RFC 6238), inscription et vérifications, essais gratuits (décrément atomique, remboursement en cas d'échec fournisseur), paiements (idempotence, montant/devise incohérents, anti-fraude), portefeuille, virements (reprises, jamais de double envoi automatique), connexion admin 2FA, blocage d'IP, chaîne d'intégrité du journal de sécurité, API publique, conversations/mémoire/documents/agents/workflows/marketplace, TikTok.
+**Testé (automatisé)** — 144 tests Node, tous passent (dont : module Social avec faux serveurs TikTok/Google/Meta/WhatsApp, connexion Apple avec faux jeton signé, code email, Stripe avec faux serveur et signature de webhook, requête OpenAI Responses avec faux serveur, 6 agents + superviseur) : hachage/chiffrement/TOTP (vecteurs RFC 6238), inscription et vérifications, essais gratuits (décrément atomique, remboursement en cas d'échec fournisseur), paiements (idempotence, montant/devise incohérents, anti-fraude), portefeuille, virements (reprises, jamais de double envoi automatique), connexion admin 2FA, blocage d'IP, chaîne d'intégrité du journal de sécurité, API publique, conversations/mémoire/documents/agents/workflows/marketplace, TikTok.
 **Testé (manuellement, navigateur Chromium, mode démonstration)** : parcours utilisateur complet jusqu'à l'abonnement et connexion/consoles admin, sans erreur JavaScript.
 **Testé (partiellement)** : compatibilité PostgreSQL 16 — les ~4 400 requêtes SQL générées par les tests ont été rejouées sur un vrai PostgreSQL 16 sans erreur, **mais pas via le pilote `pg`** du code applicatif.
 

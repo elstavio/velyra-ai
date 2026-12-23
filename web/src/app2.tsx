@@ -73,7 +73,7 @@ export function TikTok({ me }: { me: Me }) {
     </div>
   );
 }
-const CSV_EXAMPLE = 'date;legende;vues;likes;commentaires;partages;format;duree_s\n2026-09-01 18:30;Ma nouvelle collection #mode #abidjan;12400;980;45;120;vidéo;24';
+const CSV_EXAMPLE = 'date;legende;vues;likes;commentaires;partages;format;duree_s\n2026-09-01 18:30;Ma nouvelle collection #mode #artisanat;12400;980;45;120;vidéo;24';
 function TikTokAccount({ id, me, onDelete }: { id: string; me: Me; onDelete: () => void }) {
   const [csv, setCsv] = useState(''); const [fol, setFol] = useState(''); const [res, setRes] = useState<any>(null); const a = useAction(); const b = useAction(); const c = useAction(); const imp = useAction();
   const social = useAsync(() => api('/api/social/accounts').catch(() => ({ accounts: [] })));
@@ -121,11 +121,11 @@ export function Pricing({ me, cfg, reload }: { me: Me; cfg: any; reload: () => v
   const p = useAsync(() => api(`/api/plans${country ? `?country=${country}` : ''}`), [country]); const [method, setMethod] = useState(''); const [plan, setPlan] = useState(''); const a = useAction();
   const d: any = p.data; const methods = (d?.methods ?? []) as any[];
   const isPack = (x: any) => (x.features ?? []).some((f: string) => f.startsWith('tokens:')); const packs = ((d?.plans ?? []) as any[]).filter(isPack).sort((a, b) => Number(a.features[0].slice(7)) - Number(b.features[0].slice(7)));
-  const [name, setName] = useState(''); const [phone, setPhone] = useState('');
-  const needsBilling = method === 'card' && d?.currency !== 'EUR';
+  const [bill, setBill] = useState<Record<string, string>>({}); const CHAMPS = [['firstName', 'Prénom', 'given-name'], ['lastName', 'Nom', 'family-name'], ['address', 'Adresse', 'street-address'], ['city', 'Ville', 'address-level2'], ['zip', 'Code postal', 'postal-code'], ['phone', 'Téléphone', 'tel']];
+  const moyen = methods.find((m) => m.id === method); const needsBilling = !!moyen?.billing; const choisie = (d?.plans ?? []).find((x: any) => x.code === plan); const debit = moyen && moyen.currency !== d?.currency ? choisie?.charges?.[moyen.currency] : null;
   const pay = () => a.run(async () => {
     if (country !== me.user.country) await api('/api/account/country', { body: { country } });
-    const r = await api('/api/payments/checkout', { body: { planCode: plan, country, method, billing: needsBilling ? { name, phone } : undefined } });
+    const r = await api('/api/payments/checkout', { body: { planCode: plan, country, method, billing: needsBilling ? bill : undefined } }).catch((e: any) => { if (e?.code === 'currency_unsupported') p.reload(); throw e; });
     location.href = r.paymentUrl;
   });
   return (
@@ -143,9 +143,10 @@ export function Pricing({ me, cfg, reload }: { me: Me; cfg: any; reload: () => v
         <h3>Moyen de paiement</h3>
         <div role="radiogroup" aria-label="Moyen de paiement">{methods.map((m) => <div key={m.id} role="radio" aria-checked={method === m.id} aria-disabled={!m.available} tabIndex={m.available ? 0 : -1} className={`method ${method === m.id ? 'sel' : ''} ${m.available ? '' : 'off'}`} onClick={() => m.available && setMethod(m.id)} onKeyDown={(e) => { if (m.available && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setMethod(m.id); } }}>
           <b>{m.label}</b>{!m.available && <span className="tiny">{m.note}</span>}</div>)}</div>
-        {needsBilling && <div className="card flat"><p className="tiny">Le paiement par carte demande ces informations à l'agrégateur.</p><Field label="Nom complet"><input value={name} onChange={(e) => setName(e.target.value)} /></Field><Field label="Téléphone"><input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field></div>}
+        {needsBilling && <div className="card flat"><p className="tiny">Le paiement par carte demande ces informations à l'agrégateur.</p>{CHAMPS.map(([k, l, ac]) => <Field key={k} label={l}><input required autoComplete={ac} type={k === 'phone' ? 'tel' : 'text'} value={bill[k] ?? ''} onChange={(e) => setBill({ ...bill, [k]: e.target.value })} /></Field>)}</div>}
+        {debit ? <Alert>Ce moyen de paiement n'accepte pas {d.currency}. Vous serez débité de {fmtMoney(debit, moyen.currency)}.</Alert> : null}
         {!me.user.emailVerified && <Alert kind="warn">Confirmez votre adresse email avant de payer.</Alert>}<Err error={a.error} />
-        <button className="btn primary" disabled={!plan || !method || a.busy || !me.user.emailVerified} onClick={pay}>{a.busy ? 'Redirection…' : 'Payer'}</button>
+        <button className="btn primary" disabled={!plan || !method || (needsBilling && CHAMPS.some(([k]) => !bill[k]?.trim())) || a.busy || !me.user.emailVerified} onClick={pay}>{a.busy ? 'Redirection…' : 'Payer'}</button>
         <p className="tiny">Vous serez redirigé vers la page de paiement sécurisée de notre prestataire (CinetPay ou Stripe). Le prélèvement SEPA peut prendre quelques jours à être confirmé. Votre offre est activée seulement après confirmation du paiement par le serveur.</p></>)}
       <PaymentHistory />
     </div>

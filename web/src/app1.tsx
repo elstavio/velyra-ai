@@ -41,7 +41,7 @@ export function Dashboard({ me, cfg, reload }: { me: Me; cfg: any; reload: () =>
       <div className="grid">
         <div className="card stagger row" style={d()}>
           {e.platformAccess ? (
-            <Ring pct={100} big="Abonné" small="actif" />
+            <Ring pct={100} big="Actif" small="abonné" />
           ) : (
             <Ring pct={pct} big={<CountUp value={e.trialsRemaining} />} small={`/ ${e.trialsTotal} essais`} />
           )}
@@ -127,10 +127,10 @@ function CountryStep({ cfg, reload }: { cfg: any; reload: () => void }) {
 
 /* ------------------------------------------------------------------ Chat */
 const EXAMPLES = [
-  'Propose-moi 3 idées de campagne pour lancer un nouveau produit à Abidjan.',
+  'Propose-moi 3 idées de campagne pour lancer un nouveau produit.',
   'Rédige une réponse polie à un client qui se plaint d\'une livraison en retard.',
   'Résume ce texte en 3 points pour une story Instagram : [collez votre texte]',
-  'Explique-moi la différence entre un statut d\'entreprise individuelle et une SARL en Côte d\'Ivoire.',
+  'Explique-moi la différence entre un statut d\'entreprise individuelle et une SARL dans mon pays.',
 ];
 
 /** Indicateur honnête : affiche les étapes réellement en cours, avec un chronomètre qui compte le temps écoulé réel — jamais un minuteur fixe qui tourne sans travail derrière. */
@@ -210,7 +210,7 @@ export function Memory() {
     <div className="stack fadein"><h1 className="h1-page">Mémoire</h1>
       <p className="muted">Ce que l'assistant doit savoir de vous d'une conversation à l'autre. Il n'enregistre rien tout seul : tout vient de vous. {list.length}/100.</p>
       <form className="row" onSubmit={(e) => { e.preventDefault(); a.run(async () => { await api('/api/memories', { body: { content: t } }); setT(''); m.reload(); }); }}>
-        <input className="grow" aria-label="Nouveau souvenir" placeholder="Ex. : Je vends des pagnes à Abidjan." value={t} onChange={(e) => setT(e.target.value)} maxLength={500} /><button className="btn primary" disabled={a.busy || t.trim().length < 2}>Ajouter</button></form>
+        <input className="grow" aria-label="Nouveau souvenir" placeholder="Ex. : Je vends des chaussures faites main." value={t} onChange={(e) => setT(e.target.value)} maxLength={500} /><button className="btn primary" disabled={a.busy || t.trim().length < 2}>Ajouter</button></form>
       <Err error={a.error || m.error} />
       {list.length === 0 && !m.loading && <p className="muted">Aucun souvenir.</p>}
       {list.map((x: any) => <div className="card row between" key={x.id}><span>{x.content}</span><button className="btn sm danger" onClick={async () => { await api(`/api/memories/${x.id}`, { method: 'DELETE' }); m.reload(); }}>Effacer</button></div>)}

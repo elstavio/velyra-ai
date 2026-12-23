@@ -2,7 +2,8 @@ import type { Db } from '../db/index.js';
 import { config } from '../config.js';
 import { hit } from '../lib/ratelimit.js';
 import { HttpError, addDays, bad, conflict, forbidden, nowIso, parseJson, str, uid } from '../lib/util.js';
-import { COUNTRIES, MOBILE_METHODS, STRIPE_ONLY_METHODS, currencyOf, methodsFor, type Method } from '../data/regions.js';
+import { COUNTRIES, MOBILE_METHODS, chargeCurrency, methodsFor, refusStripe, viaStripe, type Method } from '../data/regions.js';
+import { priceIn } from './rates.js';
 import type { PaymentProvider, VerifyResult } from '../providers/types.js';
 import type { UserRow } from './auth.js';
 import { notifyEmail, notifyOwner } from './notify.js';
@@ -14,7 +15,7 @@ export const TOKEN_PACKS: { code: string; tokens: number; xof: number; eur: numb
   { code: 'tokens_100', tokens: 100, xof: 2500, eur: 4 }, { code: 'tokens_500', tokens: 500, xof: 8000, eur: 12 },
   { code: 'tokens_1000', tokens: 1000, xof: 12000, eur: 18 }, { code: 'tokens_5000', tokens: 5000, xof: 20000, eur: 30 },
 ];
-/** Paquets de jetons : XOF/XAF fixés par vous ; EUR = exemple ; CDF, GNF, USD à définir dans Admin › Offres et prix (je n'ai pas de taux fiable). */
+/** Paquets de jetons : XOF/XAF fixés par vous ; EUR = exemple ; les autres monnaies sont converties au taux du jour tant qu'elles ne sont pas fixées dans Admin › Offres et prix. */
 async function ensureTokenPacks(db: Db) {
   for (const k of TOKEN_PACKS) {
     if (await db.get(`SELECT code FROM plans WHERE code=$1`, [k.code])) continue;
@@ -51,16 +52,19 @@ export async function seedPlans(db: Db) {
 
 export async function listPlans(db: Db, country: string | null) {
   const c = country ? COUNTRIES[country] : undefined;
+  // Chaque moyen indique la devise débitée : elle diffère de la monnaie affichée quand aucun prestataire ne l'accepte.
+  const methods = c ? methodsFor(c.region).map((m) => ({ ...m, currency: chargeCurrency(c, m.id), billing: m.id === 'card' && !viaStripe(c, m.id) })) : [];
+  const charged = [...new Set(methods.filter((m) => m.available).map((m) => m.currency))];
   const plans = await db.query<any>(`SELECT * FROM plans WHERE active=1 ORDER BY code`);
   const out = [];
   for (const p of plans) {
     const prices = await db.query<{ currency: string; amount: number }>(`SELECT currency, amount FROM plan_prices WHERE plan_code=$1`, [p.code]);
     out.push({
       code: p.code, name: p.name, description: p.description, durationDays: p.duration_days, features: parseJson<string[]>(p.features, []),
-      price: c ? prices.find((x) => x.currency === currencyOf(c)) ?? null : null, prices,
+      price: c ? priceIn(prices, c.currency) : null, charges: Object.fromEntries(charged.map((k) => [k, priceIn(prices, k)?.amount ?? null])), prices,
     });
   }
-  return { country: country ?? null, region: c?.region ?? null, currency: c ? currencyOf(c) : null, methods: c ? methodsFor(c.region) : [], plans: out };
+  return { country: country ?? null, region: c?.region ?? null, currency: c?.currency ?? null, methods, plans: out };
 }
 
 const newRef = () => `VLY${Date.now().toString(36).toUpperCase()}${uid().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
@@ -82,12 +86,12 @@ export async function createCheckout(db: Db, primary: PaymentProvider, user: Use
   if (!allowed) throw bad('method_not_offered', 'Ce moyen de paiement n\'est pas proposé dans votre région');
   if (!allowed.available) throw bad('method_unavailable', allowed.note ?? 'Moyen de paiement indisponible');
 
-  // Choix de l'agrégateur : SEPA / Apple Pay / Google Pay → Stripe ; Europe et « autres pays » par carte → Stripe s'il est configuré ; sinon CinetPay (ou démonstration).
-  const provider = stripe && (STRIPE_ONLY_METHODS.includes(method) || (method === 'card' && (c.region === 'europe' || c.region === 'other'))) ? stripe : primary;
-  const currency = currencyOf(c);
+  // Choix de l'agrégateur : SEPA / Apple Pay / Google Pay → Stripe ; carte hors des monnaies de CinetPay → Stripe s'il est configuré ; sinon CinetPay (ou démonstration).
+  const provider = stripe && viaStripe(c, method, true) ? stripe : primary;
+  const currency = chargeCurrency(c, method, !!stripe);
   const plan = await db.get<{ code: string; name: string; duration_days: number; features: string }>(`SELECT code,name,duration_days,features FROM plans WHERE code=$1 AND active=1`, [String(b.planCode ?? '')]);
   if (!plan) throw bad('invalid_plan', 'Offre inconnue');
-  const price = await db.get<{ amount: number }>(`SELECT amount FROM plan_prices WHERE plan_code=$1 AND currency=$2`, [plan.code, currency]);
+  const price = priceIn(await db.query<{ currency: string; amount: number }>(`SELECT currency, amount FROM plan_prices WHERE plan_code=$1`, [plan.code]), currency);
   if (!price) throw bad('no_price', `Aucun prix défini en ${currency} pour cette offre`);
 
   const isMobile = MOBILE_METHODS.includes(method);
@@ -117,6 +121,10 @@ export async function createCheckout(db: Db, primary: PaymentProvider, user: Use
     return { ref, paymentUrl: r.paymentUrl, amount: price.amount, currency, provider: provider.name };
   } catch (e: any) {
     await db.run(`UPDATE payments SET status='failed', updated_at=$2, raw=$3 WHERE id=$1`, [id, nowIso(), String(e?.message ?? e).slice(0, 500)]);
+    if (provider.name === 'stripe' && currency !== 'USD' && currency !== 'EUR' && /currency/i.test(String(e?.message))) {
+      refusStripe.add(currency);
+      throw new HttpError(409, 'currency_unsupported', `Le paiement en ${currency} n'est pas accepté pour le moment. Le montant en dollars est maintenant affiché : vérifiez-le, puis réessayez.`);
+    }
     throw new HttpError(502, 'provider_error', 'Le service de paiement est momentanément indisponible. Réessayez dans quelques minutes.');
   }
 }

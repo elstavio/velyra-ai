@@ -74,7 +74,7 @@ function Shell({ path, children, onLogout, admin }: { path: string; children: Re
   const accueil = !['/confidentialite', '/conditions'].includes(path) && !path.startsWith('/conformite');
   if (!onLogout && !admin) return (<>
     <a className="skip-link" href="#contenu" onClick={allerAuContenu}>Aller au contenu</a>
-    <EnTetePublic /><main className={`page${accueil ? ' pub' : ''}`} id="contenu" tabIndex={-1}>{!accueil && <TransparencyBanner />}{children}</main><PiedPublic />
+    <EnTetePublic accueil={path === '/' || path === ''} /><main className={`page${accueil ? ' pub' : ''}`} id="contenu" tabIndex={-1}>{!accueil && <TransparencyBanner />}{children}</main><PiedPublic />
   </>);
   return (<>
     {/* M5 (audit post-M4) : classe dédiée .skip-link (styles.css) au lieu de .sr — .sr reste inchangée et

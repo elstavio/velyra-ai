@@ -1,3 +1,4 @@
+import { priceIn, ratesInfo } from './services/rates.js';
 import { config } from './config.js';
 import type { App } from './app.js';
 import { Router, html, redirect, text, Raw, type Req } from './lib/http.js';
@@ -331,7 +332,10 @@ export function buildRouter(app: App): Router {
   R.del('/api/admin/payout-accounts/:id', 'admin', async (r) => { await payouts.deleteAccount(db, r.params.id); await admin.audit(db, U(r).id, 'payout_account_deleted', r.params.id); return { ok: true }; });
   R.post('/api/admin/payouts/:id/release', 'admin', async (r) => { await payouts.releasePayout(db, r.params.id, U(r).id); return { ok: true }; });
   R.post('/api/admin/payouts/run', 'admin', async () => payouts.processPayouts(db, app.payouts));
-  R.get('/api/admin/plans', 'admin', () => pay.listPlans(db, null));
+  R.get('/api/admin/plans', 'admin', async () => {
+    const { date, rates } = ratesInfo(); const d = await pay.listPlans(db, null);
+    return { ...d, ratesDate: date, plans: d.plans.map((p) => ({ ...p, converted: Object.keys(rates).map((k) => priceIn(p.prices, k)).filter((x) => x?.converted) })) };
+  });
   R.put('/api/admin/plans/:code/price', 'admin', async (r) => { await admin.setPlanPrice(db, U(r).id, r.params.code, String(r.body.currency), Number(r.body.amount)); return { ok: true }; });
   R.get('/api/admin/reports/revenue', 'admin', async (r) => {
     const s = await admin.revenueSeries(db, Math.min(365, Number(r.query.days ?? 90) || 90));
