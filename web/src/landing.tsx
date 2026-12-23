@@ -107,7 +107,7 @@ function Chaine() {
   return (<section className="chaine" ref={ref}><div className="fixe"><div className="large">
     <div><Titre>Une étape prépare la suivante.</Titre>
       <ol><i className="fil" ref={barre} aria-hidden="true" />{ETAPES.map(([c], i) => <li key={c} className={i === k ? 'ici' : i < k ? 'fait' : ''}><button type="button" aria-current={i === k ? 'step' : undefined} onClick={() => aller(i)}>{c}</button></li>)}</ol>
-      <p>Un workflow enchaîne jusqu'à 8 étapes. Chacune compte comme une tâche.</p></div>
+      <p>Un enchaînement compte jusqu'à 8 étapes. Chacune compte comme une tâche.</p></div>
     <div className="pile" aria-live="off">{ETAPES.map(([c, t, l], i) => <article key={c} className={i === k ? 'ici' : i < k ? 'fait' : ''} aria-hidden={i !== k} style={{ ['--r' as any]: k - i }}><h3>{t}</h3>{l.map((x, j) => <p key={x} style={{ transitionDelay: i === k ? `${180 + j * 70}ms` : '0ms' }}>{x}</p>)}</article>)}</div>
   </div></div></section>);
 }

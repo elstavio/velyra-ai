@@ -123,9 +123,11 @@ export { msg };
 export function Legal({ page }: { page: 'confidentialite' | 'conditions' }) {
   return (
     <div className="wrap" style={{ maxWidth: 760, paddingTop: 24, paddingBottom: 60 }}>
+      <h1>{page === 'confidentialite' ? 'Politique de confidentialité' : "Conditions d'utilisation"}</h1>
       <p className="tiny"><a href="#/conformite">Voir aussi le centre de conformité complet</a> (remboursement, cookies, audit des outils tiers, accessibilité, protection des mineurs…).</p>
       <Alert kind="warn">Texte provisoire : à faire relire et compléter par un juriste (identité de l'éditeur, durées de conservation, droits applicables en Côte d'Ivoire et ailleurs) avant l'ouverture au public.</Alert>
-      {page === 'confidentialite' ? (<div className="stack"><h1>Politique de confidentialité</h1>
+      <div style={{ height: 24 }} />
+      {page === 'confidentialite' ? (<div className="stack">
         <h3>Données que nous traitons</h3><p>Adresse email, téléphone (pour la confirmation), pays, journaux de connexion et de sécurité, contenus que vous saisissez (conversations, documents, agents), état de vos paiements. Nous ne stockons jamais vos numéros de carte ni vos codes Mobile Money : ils sont saisis chez nos prestataires de paiement.</p>
         <h3>Prestataires qui reçoivent des données</h3>
         <ul><li><b>OpenAI</b> (et, si configurés, Anthropic ou Mistral) : vos messages et le contexte nécessaire sont envoyés pour produire les réponses de l'assistant.</li>
@@ -133,7 +135,7 @@ export function Legal({ page }: { page: 'confidentialite' | 'conditions' }) {
           <li><b>TikTok, YouTube (Google), Facebook, Instagram et WhatsApp (Meta)</b> : uniquement si vous reliez ces comptes, après un accord que nous enregistrons (date, version du texte, adresse IP). Nous lisons vos statistiques et vos publications récentes, et conservons les jetons de connexion chiffrés. L'analyse est calculée sur nos serveurs, sans IA. Les chiffres et titres de publications ne sont envoyés au fournisseur d'IA pour rédiger vos contenus que si vous l'autorisez, compte par compte. Déconnecter un compte supprime son accès, ses chiffres, ses relevés et ses essais du programme viral.</li></ul>
         <h3>Agents d'analyse internes</h3><p>Six agents automatiques analysent chaque jour des statistiques anonymes (sécurité, paiements, technique, croissance). L'un d'eux lit le texte des annonces soumises à la marketplace pour proposer une modération ; il peut transmettre ce texte à OpenAI. Aucun agent ne modifie vos comptes, vos paiements ou vos contenus : un humain décide.</p>
         <h3>Vos droits</h3><p>Vous pouvez demander l'accès, la correction ou la suppression de vos données en écrivant à l'adresse de contact du service.</p></div>)
-      : (<div className="stack"><h1>Conditions d'utilisation</h1>
+      : (<div className="stack">
         <p>Velyra AI propose un assistant d'intelligence artificielle, des documents, des agents et des outils d'analyse. Les réponses générées par IA peuvent être inexactes : vérifiez-les avant de vous y fier, surtout pour des sujets médicaux, juridiques ou financiers.</p>
         <p>Les offres sont payées pour une durée donnée, sans renouvellement automatique. L'offre est activée seulement après confirmation du paiement par notre serveur.</p>
         <p>Vous vous engagez à ne pas utiliser le service pour des activités illégales, de l'hameçonnage ou la collecte d'identifiants. Nous pouvons suspendre un compte en cas d'abus.</p>

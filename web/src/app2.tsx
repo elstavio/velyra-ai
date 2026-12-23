@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, download, tokens } from './api';
-import { Alert, Bars, Err, Field, Loading, StatusChip, Table, fmtDate, fmtMoney, fmtNum, go, rovingTabsKeyDown, useAction, useAsync, useConfirm } from './ui';
+import { Alert, Bars, Err, Field, Loading, StatusChip, Table, fmtDate, fmtMoney, fmtNum, go, rovingTabsKeyDown, useAction, useAsync, useConfirm, nomOffre, nomPays } from './ui';
 import type { Me } from './app1';
 
 /* ------------------------------------------------------------------ Workflows */
@@ -11,23 +11,24 @@ export function Workflows() {
   const agents = (ag.data as any)?.agents ?? []; const list = (w.data as any)?.workflows ?? [];
   const upd = (i: number, p: any) => setSteps((s) => s.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
-    <div className="stack fadein"><h1 className="h1-page">Workflows</h1>
-      <p className="muted">Enchaînez jusqu'à 8 étapes. Utilisez <code>{'{{input}}'}</code> pour votre texte de départ et <code>{'{{previous}}'}</code> pour le résultat de l'étape précédente. Chaque étape consomme une tâche.</p>
+    <div className="stack fadein"><h1 className="h1-page">Enchaînements</h1>
+      <p className="chapo">Jusqu'à 8 étapes qui se suivent : résumer, puis traduire, puis mettre en forme. Chaque étape utilise une tâche.</p>{conf.node}<div className="atelier">
       <form className="card" onSubmit={(e) => { e.preventDefault(); a.run(async () => { await api('/api/workflows', { body: { name, steps } }); setName(''); setSteps([{ type: 'prompt', prompt: '' }]); w.reload(); }); }}>
-        <Field label="Nom du workflow"><input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} /></Field>
+        <Field label="Nom"><input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} /></Field>
         {steps.map((s, i) => (<div className="card flat" key={i} style={{ marginBottom: 10 }}>
           <div className="row between"><b>Étape {i + 1}</b>{steps.length > 1 && <button type="button" className="btn sm danger" onClick={() => setSteps(steps.filter((_, j) => j !== i))}>Retirer</button>}</div>
           <Field label="Exécutée par"><select value={s.type === 'agent' ? s.agentId ?? '' : ''} onChange={(e) => upd(i, e.target.value ? { type: 'agent', agentId: e.target.value } : { type: 'prompt', agentId: undefined })}><option value="">Assistant par défaut</option>{agents.map((g: any) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>
-          <Field label="Consigne"><textarea value={s.prompt} onChange={(e) => upd(i, { prompt: e.target.value })} required minLength={2} placeholder={i === 0 ? 'Résume ce texte : {{input}}' : 'Traduis en anglais : {{previous}}'} /></Field></div>))}
+          <Field label="Consigne"><textarea value={s.prompt} onChange={(e) => upd(i, { prompt: e.target.value })} required minLength={2} placeholder={i === 0 ? 'Résume ce texte : {{input}}' : 'Traduis en anglais : {{previous}}'} /></Field>
+          <div className="row"><button type="button" className="btn sm" onClick={() => upd(i, { prompt: `${s.prompt}{{input}}` })}>Insérer mon texte</button>{i > 0 && <button type="button" className="btn sm" onClick={() => upd(i, { prompt: `${s.prompt}{{previous}}` })}>Insérer le résultat précédent</button>}</div></div>))}
         <div className="row">{steps.length < 8 && <button type="button" className="btn" onClick={() => setSteps([...steps, { type: 'prompt', prompt: '' }])}>Ajouter une étape</button>}<button className="btn primary" disabled={a.busy}>Enregistrer</button></div><Err error={a.error} /></form>
-      {conf.node}
+      <div className="stack"><h2>Vos enchaînements</h2>
       {list.map((x: any) => (<div className="card" key={x.id}><div className="row between"><h3 style={{ margin: 0 }}>{x.name} <span className="tiny">({x.steps.length} étape{x.steps.length > 1 ? 's' : ''})</span></h3>
         <div className="row"><button className="btn sm primary" onClick={() => { setRun({ id: x.id, input: '' }); setResult(null); }}>Lancer</button><button className="btn sm danger" onClick={() => conf.ask({ title: `Supprimer « ${x.name} » ?`, message: 'Ses étapes seront effacées.', confirmLabel: 'Supprimer', danger: true, onConfirm: async () => { await api(`/api/workflows/${x.id}`, { method: 'DELETE' }); w.reload(); } })}>Supprimer</button></div></div>
         {run && run.id === x.id && (<form style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); r.run(async () => setResult(await api(`/api/workflows/${x.id}/run`, { body: { input: run.input } }))); }}>
           <Field label="Texte de départ"><textarea value={run.input} onChange={(e) => setRun({ id: x.id, input: e.target.value })} required /></Field>
           <button className="btn primary" disabled={r.busy}>{r.busy ? 'En cours…' : `Lancer (${x.steps.length} tâche${x.steps.length > 1 ? 's' : ''})`}</button><Err error={r.error} />
           {result && <div className="card flat" style={{ marginTop: 10, whiteSpace: 'pre-wrap' }}><b>Résultat</b><p>{result.output}</p>{result.log?.some((l: any) => l.error) && <Alert kind="warn">Une étape a échoué : {result.log.find((l: any) => l.error)?.error}</Alert>}</div>}</form>)}</div>))}
-      {list.length === 0 && !w.loading && <p className="muted">Aucun workflow.</p>}
+      {list.length === 0 && !w.loading && <p className="vide">Aucun enchaînement pour l'instant.</p>}</div></div>
     </div>
   );
 }
@@ -40,20 +41,21 @@ export function Marketplace() {
   const items = ((f.kind === 'agent' ? (ag.data as any)?.agents : (wf.data as any)?.workflows) ?? []) as any[];
   return (
     <div className="stack fadein"><h1 className="h1-page">Marketplace</h1>
-      <p className="muted">Agents et workflows partagés par la communauté. Chaque publication est relue avant d'apparaître. Seules les consignes sont partagées, jamais vos documents ni votre mémoire.</p>
+      <p className="chapo">Des agents et des enchaînements partagés par les membres. Chacun est relu avant de paraître. Vos documents et votre mémoire ne sont jamais partagés.</p>
       <input aria-label="Rechercher" placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
       {i.ok && <Alert kind="ok">{i.ok}</Alert>}<Err error={i.error || l.error} />
-      <div className="grid">{((l.data as any)?.listings ?? []).map((x: any) => <div className="card" key={x.id}><span className="chip">{x.kind === 'agent' ? 'Agent' : 'Workflow'}</span><h3 style={{ marginTop: 8 }}>{x.title}</h3><p className="muted">{x.description}</p><div className="row between"><span className="tiny">{x.installs} installation(s)</span>
+      <div className="grid">{((l.data as any)?.listings ?? []).map((x: any) => <div className="card" key={x.id}><span className="chip">{x.kind === 'agent' ? 'Agent' : 'Enchaînement'}</span><h3 style={{ marginTop: 8 }}>{x.title}</h3><p className="muted">{x.description}</p><div className="row between"><span className="tiny">{x.installs} installation{x.installs > 1 ? 's' : ''}</span>
         <button className="btn sm primary" disabled={i.busy} onClick={() => i.run(() => api(`/api/marketplace/${x.id}/install`, { method: 'POST', body: {} }), 'Ajouté à votre espace.')}>Installer</button></div></div>)}</div>
-      {!l.loading && ((l.data as any)?.listings ?? []).length === 0 && <p className="muted">Aucune annonce pour l'instant.</p>}
+      {!l.loading && ((l.data as any)?.listings ?? []).length === 0 && <p className="vide">Rien de partagé pour l'instant. Vous pouvez être la première personne à le faire.</p>}
+      <div className="atelier">
       <form className="card" onSubmit={(e) => { e.preventDefault(); a.run(async () => { await api('/api/marketplace', { body: f }); setF({ ...f, title: '', description: '', refId: '' }); mine.reload(); }, 'Envoyé pour relecture.'); }}>
         <h3>Publier une création</h3>
-        <Field label="Type"><select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, refId: '' })}><option value="agent">Agent</option><option value="workflow">Workflow</option></select></Field>
+        <Field label="Type"><select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, refId: '' })}><option value="agent">Agent</option><option value="workflow">Enchaînement</option></select></Field>
         <Field label="Création à publier"><select required value={f.refId} onChange={(e) => setF({ ...f, refId: e.target.value })}><option value="">Choisir…</option>{items.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
         <Field label="Titre"><input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={80} /></Field>
         <Field label="Description"><textarea required value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={400} /></Field>
         <Err error={a.error} />{a.ok && <Alert kind="ok">{a.ok}</Alert>}<button className="btn primary" disabled={a.busy}>Envoyer pour relecture</button></form>
-      <div className="card"><h3>Mes publications</h3><Table head={['Titre', 'Type', 'État', 'Installations']} rows={((mine.data as any)?.listings ?? []).map((x: any) => [x.title, x.kind, <StatusChip key="s" s={x.status} />, x.installs])} empty="Vous n'avez rien publié." /></div>
+      <div className="card"><h3>Mes publications</h3><Table head={['Titre', 'Type', 'État', 'Installations']} rows={((mine.data as any)?.listings ?? []).map((x: any) => [x.title, x.kind === 'agent' ? 'Agent' : 'Enchaînement', <StatusChip key="s" s={x.status} />, x.installs])} empty="Vous n'avez rien publié." /></div></div>
     </div>
   );
 }
@@ -64,8 +66,8 @@ export function TikTok({ me }: { me: Me }) {
   const list = (acc.data as any)?.accounts ?? [];
   useEffect(() => { if (!sel && list[0]) setSel(list[0].id); }, [list, sel]);
   return (
-    <div className="stack fadein"><h1 className="h1-page">Analyse TikTok</h1>
-      <Alert>Cette analyse utilise les chiffres que vous saisissez, importez en CSV, ou récupérez automatiquement si vous avez connecté votre compte TikTok (offre Social, via l'autorisation officielle TikTok). Aucune donnée de tendances externe, aucune garantie de vues ni de revenus.</Alert>
+    <div className="stack fadein"><h1 className="h1-page">Historique TikTok</h1>
+      <p className="chapo">Suivez vos vidéos une par une, à partir des chiffres que vous saisissez, importez, ou que TikTok nous transmet si votre compte est relié. Aucune vue ni aucun revenu n'est garanti.</p>
       <form className="card row" onSubmit={(e) => { e.preventDefault(); a.run(async () => { const r = await api('/api/tiktok/accounts', { body: { handle, country: me.user.country ?? undefined, category: cat || undefined } }); setHandle(''); setSel(r.id); acc.reload(); }); }}>
         <input className="grow" aria-label="Identifiant TikTok" placeholder="@moncompte" value={handle} onChange={(e) => setHandle(e.target.value)} required /><input className="grow" aria-label="Catégorie" placeholder="Catégorie (mode, cuisine…)" value={cat} onChange={(e) => setCat(e.target.value)} /><button className="btn primary" disabled={a.busy}>Suivre ce compte</button></form>
       <Err error={a.error || acc.error} />
@@ -162,7 +164,7 @@ export function Pricing({ me, cfg, reload }: { me: Me; cfg: any; reload: () => v
 }
 function PaymentHistory() {
   const h = useAsync(() => api('/api/payments/history'));
-  return <div className="card"><h3>Mes paiements</h3><Table head={['Date', 'Offre', 'Montant', 'État']} rows={((h.data as any)?.payments ?? []).map((x: any) => [fmtDate(x.created_at), x.plan_code, fmtMoney(x.amount, x.currency), <StatusChip key="s" s={x.status} />])} empty="Aucun paiement." /></div>;
+  return <div className="card"><h3>Mes paiements</h3><Table head={['Date', 'Offre', 'Montant', 'État']} rows={((h.data as any)?.payments ?? []).map((x: any) => [fmtDate(x.created_at), nomOffre(x.plan_code), fmtMoney(x.amount, x.currency), <StatusChip key="s" s={x.status} />])} empty="Aucun paiement." /></div>;
 }
 export function PaymentReturn({ ref_, reload }: { ref_: string; reload: () => void }) {
   const [s, setS] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
@@ -181,7 +183,7 @@ export function Developer() {
   const base = (window.__API_BASE__ || location.origin);
   return (
     <div className="stack fadein"><h1 className="h1-page">API pour développeurs</h1>
-      <p className="muted">Appelez Velyra AI depuis votre propre application. Chaque appel de chat consomme une tâche de votre compte. Limite : 60 requêtes par minute et par clé.</p>
+      <p className="chapo">Utilisez Velyra AI dans votre propre application. Chaque message utilise une tâche. 60 demandes par minute et par clé au maximum.</p>
       <form className="card row" onSubmit={(e) => { e.preventDefault(); a.run(async () => { const r = await api('/api/keys', { body: { name } }); setCreated(r.key); setName(''); k.reload(); }); }}>
         <input className="grow" aria-label="Nom de la clé" placeholder="Nom de la clé (ex. : mon site)" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} /><button className="btn primary" disabled={a.busy}>Créer une clé</button></form>
       <Err error={a.error || k.error} />
@@ -201,14 +203,14 @@ function UsageHistory() {
   const rows = (t.data as any)?.tasks ?? [];
   if (!t.data) return null;
   const days: { k: string; v: number }[] = [];
-  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const key = d.toISOString().slice(0, 10); days.push({ k: key.slice(5), v: 0 }); }
+  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const key = d.toISOString().slice(0, 10); days.push({ k: `${key.slice(8)}/${key.slice(5, 7)}`, v: 0 }); }
   const byDay = new Map(days.map((d) => [d.k, d]));
-  for (const r of rows) { const k = String(r.created_at).slice(5, 10); const d = byDay.get(k); if (d) d.v++; }
+  for (const r of rows) { const c = String(r.created_at), k = `${c.slice(8, 10)}/${c.slice(5, 7)}`; const d = byDay.get(k); if (d) d.v++; }
   const total = rows.length;
   return (
     <div className="card"><h3>Mon usage</h3>
       {total === 0 ? <p className="muted">Aucune tâche effectuée pour l'instant.</p> : (<>
-        <p className="muted tiny">Tâches IA effectuées par jour, 14 derniers jours ({total} au total sur les {rows.length < 300 ? rows.length : '300+'} dernières).</p>
+        <p className="muted tiny">Tâches par jour sur 14 jours. {total < 300 ? `${total} depuis votre inscription.` : 'Vos 300 dernières tâches sont comptées.'}</p>
         <Bars label="Tâches par jour" data={days} /></>)}
     </div>
   );
@@ -216,14 +218,19 @@ function UsageHistory() {
 
 /* ------------------------------------------------------------------ Compte */
 export function Account({ me, reload, onLogout }: { me: Me; reload: () => void; onLogout: () => void }) {
-  const s = useAsync(() => api('/api/account/sessions')); const a = useAction(); const del = useAction(); const [pw, setPw] = useState(''); const [open, setOpen] = useState(false); const [code, setCode] = useState('');
+  const subs = me.entitlements.subscriptions; const s = useAsync(() => api('/api/account/sessions')); const a = useAction(); const del = useAction(); const [pw, setPw] = useState(''); const [open, setOpen] = useState(false); const [code, setCode] = useState('');
   return (
-    <div className="stack fadein"><h1 className="h1-page">Mon compte</h1>
-      <div className="card"><p><b>{me.user.email}</b></p><p className="muted">Email {me.user.emailVerified ? 'confirmé' : 'non confirmé'} · Téléphone {me.user.phoneVerified ? `confirmé (${me.user.phone})` : 'non confirmé'} · Pays : {me.user.country ?? 'non renseigné'}</p>
-        <div className="row"><button className="btn" onClick={() => a.run(() => download('/api/account/export', 'velyra-mes-donnees.json'))}>Exporter mes données</button><button className="btn" onClick={async () => { await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => undefined); onLogout(); }}>Se déconnecter</button></div><Err error={a.error} /></div>
+    <div className="stack fadein comptes compte">
+      <section className="bandeau"><h1>Mon compte</h1><p className="adresse">{me.user.email}</p>
+        <dl className="fiche"><div><dt>Offre</dt><dd>{subs.length ? subs.map((x: any) => nomOffre(x.planCode)).join(', ') : 'Gratuit'}</dd><dd>{subs.length ? `jusqu'au ${new Date(subs[0].endsAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : `${me.entitlements.trialsRemaining} essai${me.entitlements.trialsRemaining > 1 ? 's' : ''} sur ${me.entitlements.trialsTotal}`}</dd></div>
+          <div><dt>Jetons</dt><dd>{fmtNum(me.entitlements.tokens)}</dd></div><div><dt>Pays</dt><dd>{nomPays(me.user.country)}</dd></div>
+          <div><dt>Téléphone</dt><dd>{me.user.phoneVerified ? me.user.phone : 'non confirmé'}</dd></div></dl>
+        <div className="row"><a className="btn" href="#/offres">{subs.length ? 'Prolonger ou changer' : 'Voir les offres'}</a></div></section>
+      {!me.user.emailVerified && <Alert kind="warn">Votre adresse email n'est pas encore confirmée. <a href="#/app">La confirmer</a></Alert>}
       <UsageHistory />
       <div className="card"><div className="row between"><h3>Appareils connectés</h3><button className="btn sm" onClick={async () => { await api('/api/account/sessions/revoke-others', { method: 'POST', body: {} }); s.reload(); }}>Déconnecter les autres</button></div>
         <Table head={['Navigateur', 'Adresse IP', 'Dernière activité', '']} rows={((s.data as any)?.sessions ?? []).map((x: any) => [(x.userAgent || '').slice(0, 50) || '—', x.ip, fmtDate(x.lastSeenAt), x.current ? <span key="c" className="chip good">cet appareil</span> : <button key="r" className="btn sm danger" onClick={async () => { await api(`/api/account/sessions/${x.id}`, { method: 'DELETE' }); s.reload(); }}>Révoquer</button>])} /></div>
+      <div className="card"><h3>Mes données</h3><p className="muted">Tout ce que Velyra garde sur vous, dans un fichier.</p><div className="row"><button className="btn" onClick={() => a.run(() => download('/api/account/export', 'velyra-mes-donnees.json'))}>Télécharger mes données</button></div><Err error={a.error} /></div>
       <div className="card"><h3>Supprimer mon compte</h3><p className="muted">Vos conversations, souvenirs, documents et agents sont effacés. Les enregistrements de paiement peuvent être conservés pour des raisons comptables.</p>
         {!open ? <button className="btn danger" onClick={() => setOpen(true)}>Supprimer mon compte…</button> : (
           <form onSubmit={(e) => { e.preventDefault(); del.run(async () => { await api('/api/account/delete', { body: { password: pw, code } }); tokens.setUser(null); onLogout(); }); }}>

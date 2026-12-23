@@ -1,7 +1,7 @@
 import { Fragment, useState, type CSSProperties } from 'react';
 import { api, download, tokens } from './api';
 import { Controls, Finance, SocialAdmin, TokensAdmin, UserSheet } from './admin2';
-import { Alert, Bars, CountUp, Err, Field, Loading, StatusChip, Table, fmtDate, fmtMoney, go, rovingTabsKeyDown, useAction, useAsync, useConfirm } from './ui';
+import { Alert, Bars, CountUp, Err, Field, Loading, StatusChip, Table, fmtDate, fmtMoney, go, rovingTabsKeyDown, useAction, useAsync, useConfirm, nomEvenement, nomPays, nomOffre } from './ui';
 import { authenticatePasskey, registerPasskey, webauthnSupported } from './webauthn';
 // M5 (audit post-M4) : remplace les derniers glyphes Unicode ✓/✗/– de l'historique 7 jours des agents
 // (icons.tsx) par les icônes SVG harmonisées — champ hors périmètre de M4 (« hors périmètre, non touché »
@@ -113,10 +113,10 @@ function Overview() {
         <button className="btn sm" style={{ marginTop: 10 }} onClick={() => download('/api/admin/reports/revenue?format=csv&days=90', 'revenus.csv', true)}>Exporter en CSV</button></div>
       <div className="grid">
         <div className="card stagger" style={stag()}><h3>Soldes du portefeuille</h3>{x.wallets.length ? x.wallets.map((w: any) => <p key={w.currency} style={{ margin: 0 }}>{fmtMoney(w.balance, w.currency)}</p>) : <p className="muted">Vide.</p>}<p className="tiny">Virements en échec ou à vérifier : {x.payouts.problems} · retenus : {x.payouts.held}</p></div>
-        <div className="card stagger" style={stag()}><h3>Utilisateurs par pays</h3>{x.users.byCountry.length ? x.users.byCountry.map((r: any) => <p key={r.country ?? '?'} style={{ margin: 0 }}>{r.country ?? 'non renseigné'} : {r.n}</p>) : <p className="muted">Aucun.</p>}</div>
-        <div className="card stagger" style={stag()}><h3>Analyses IA</h3><p>{x.aiStats.pendingProposals} proposition(s) en attente. Dernière analyse : {fmtDate(x.aiStats.lastRun)}.</p><a href="#/admin/ia">Voir</a></div>
+        <div className="card stagger" style={stag()}><h3>Utilisateurs par pays</h3>{x.users.byCountry.length ? x.users.byCountry.map((r: any) => <p key={r.country ?? '?'} style={{ margin: 0 }}>{nomPays(r.country)} : {r.n}</p>) : <p className="muted">Aucun.</p>}</div>
+        <div className="card stagger" style={stag()}><h3>Analyses IA</h3><p>{x.aiStats.pendingProposals} proposition{x.aiStats.pendingProposals > 1 ? 's' : ''} en attente. Dernière analyse : {fmtDate(x.aiStats.lastRun)}.</p><a href="#/admin/ia">Voir</a></div>
       </div>
-      <div className="card stagger" style={stag()}><h3>Alertes de sécurité récentes</h3><Table head={['Date', 'Type', 'Gravité', 'IP']} rows={x.securityAlerts.map((e: any) => [fmtDate(e.created_at), e.type, <StatusChip key="s" s={e.severity} />, e.ip ?? '—'])} empty="Aucune alerte." /></div>
+      <div className="card stagger" style={stag()}><h3>Alertes de sécurité récentes</h3><Table head={['Date', 'Type', 'Gravité', 'IP']} rows={x.securityAlerts.map((e: any) => [fmtDate(e.created_at), <span key="t" title={e.type}>{nomEvenement(e.type)}</span>, <StatusChip key="s" s={e.severity} />, e.ip ?? '—'])} empty="Aucune alerte." /></div>
     </div>
   );
 }
@@ -147,15 +147,15 @@ function Users() {
         vérification (r.email_verified, oui/non) sous le même libellé que la colonne 1 (l'adresse elle-même),
         à la différence de la colonne 5 (« Tél. », déjà correctement distincte de l'adresse). Seule la chaîne
         d'en-tête change ; aucune donnée, colonne ni logique n'est modifiée. */}
-    <div className="card"><Table head={['Email', 'Pays', 'Statut', 'Email vérifié', 'Tél.', 'Essais', 'Inscrit', 'Actions']} rows={(x?.users ?? []).map((r: any) => [r.email, r.country ?? '—', <StatusChip key="s" s={r.status} />, r.email_verified ? 'oui' : 'non', r.phone_verified ? 'oui' : 'non', r.trials_used, fmtDate(r.created_at),
+    <div className="card"><Table head={['Email', 'Pays', 'Statut', 'Email vérifié', 'Tél.', 'Essais', 'Inscrit', 'Actions']} rows={(x?.users ?? []).map((r: any) => [r.email, r.country ? nomPays(r.country) : '—', <StatusChip key="s" s={r.status} />, r.email_verified ? 'oui' : 'non', r.phone_verified ? 'oui' : 'non', r.trials_used, fmtDate(r.created_at),
       <div className="row" key="a"><button className="btn sm" onClick={() => setSheet(r.id)}>Fiche</button>{r.status === 'active' ? <><button className="btn sm" onClick={() => set(r.id, 'suspended')}>Suspendre</button><button className="btn sm danger" onClick={() => set(r.id, 'revoked')}>Révoquer</button></> : <button className="btn sm" onClick={() => set(r.id, 'active')}>Réactiver</button>}</div>])} /></div>
-    {x && <div className="row between"><span className="tiny">{x.total} utilisateur(s)</span><div className="row"><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Précédent</button><button className="btn sm" disabled={page * x.pageSize >= x.total} onClick={() => setPage(page + 1)}>Suivant</button></div></div>}</div>);
+    {x && <div className="row between"><span className="tiny">{x.total} utilisateur{x.total > 1 ? 's' : ''}</span><div className="row"><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Précédent</button><button className="btn sm" disabled={page * x.pageSize >= x.total} onClick={() => setPage(page + 1)}>Suivant</button></div></div>}</div>);
 }
 
 function Payments() {
   const [status, setStatus] = useState(''); const [fl, setFl] = useState(false); const p = useAsync(() => api(`/api/admin/payments?status=${status}${fl ? '&flagged=1' : ''}`, A), [status, fl]);
   return (<div className="stack"><div className="row"><select aria-label="Statut" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 'auto' }}><option value="">Tous</option><option value="succeeded">Réussis</option><option value="pending">En attente</option><option value="failed">Échoués</option></select><label className="row"><input type="checkbox" checked={fl} onChange={(e) => setFl(e.target.checked)} /> Signalés fraude seulement</label></div><Err error={p.error} />
-    <div className="card"><Table head={['Date', 'Réf.', 'Offre', 'Montant', 'Canal', 'Pays', 'État', 'Alerte']} rows={((p.data as any)?.payments ?? []).map((r: any) => [fmtDate(r.created_at), r.provider_ref, r.plan_code, fmtMoney(r.amount, r.currency), r.channel, r.country, <StatusChip key="s" s={r.status} />, r.fraud_flag ? <span key="f" className="chip bad">à vérifier</span> : ''])} /></div></div>);
+    <div className="card"><Table head={['Date', 'Réf.', 'Offre', 'Montant', 'Canal', 'Pays', 'État', 'Alerte']} rows={((p.data as any)?.payments ?? []).map((r: any) => [fmtDate(r.created_at), r.provider_ref, nomOffre(r.plan_code), fmtMoney(r.amount, r.currency), r.channel, r.country ? nomPays(r.country) : '—', <StatusChip key="s" s={r.status} />, r.fraud_flag ? <span key="f" className="chip bad">à vérifier</span> : ''])} /></div></div>);
 }
 
 function Wallet() {
@@ -221,12 +221,12 @@ function Security({ tab }: { tab: string }) {
     {(o.pendingPayouts ?? []).length > 0 && <Alert kind="warn">{o.pendingPayouts.length} retrait(s) en attente de votre confirmation par email — aucun fonds ne sortira tant que vous n'aurez pas cliqué le lien reçu.</Alert>}
     <div className="tabs" role="tablist" aria-label="Sections de sécurité">{SECURITY_VIEWS.map(([k, l]) => <a key={k} id={`security-tab-${k}`} href={`#/admin/securite/${k}`} role="tab" aria-selected={view === k} aria-controls="security-panel" tabIndex={view === k ? 0 : -1} className={view === k ? 'on' : ''} onKeyDown={rovingTabsKeyDown}>{l}</a>)}</div>
     <div role="tabpanel" id="security-panel" aria-labelledby={`security-tab-${view}`} tabIndex={0}>
-    {view === 'events' && <div className="card"><Table head={['Date', 'Type', 'Gravité', 'IP']} rows={((ev.data as any)?.events ?? []).map((e: any) => [fmtDate(e.created_at), e.type, <StatusChip key="s" s={e.severity} />, e.ip ?? '—'])} /></div>}
+    {view === 'events' && <div className="card"><Table head={['Date', 'Type', 'Gravité', 'IP']} rows={((ev.data as any)?.events ?? []).map((e: any) => [fmtDate(e.created_at), <span key="t" title={e.type}>{nomEvenement(e.type)}</span>, <StatusChip key="s" s={e.severity} />, e.ip ?? '—'])} /></div>}
     {view === 'intrusion' && <div className="stack">
       <Alert>Routes-pièges invisibles dans la vraie application : toute requête dessus déclenche un blocage immédiat de l'IP et une alerte critique. Les informations captées sont purgées automatiquement après {o.retentionDays ?? 10} jours (la preuve d'incident, elle, reste dans le journal chaîné ci-dessus).</Alert>
       <div className="card row"><b>{o.honeypotTotal ?? 0}</b> capture(s) au total <button className="btn sm" onClick={() => a.run(async () => { await api('/api/admin/security/honeypot/purge', { method: 'POST', body: {}, admin: true }); ov.reload(); }, 'Purge effectuée.')}>Purger maintenant</button>{a.ok && <Alert kind="ok">{a.ok}</Alert>}</div>
       <div className="card"><h3>Intrusions piégées (30 derniers jours)</h3><Table head={['Date', 'IP', 'Route visée', 'Méthode', 'Appareil']} rows={(o.honeypot ?? []).map((h: any) => [fmtDate(h.created_at), h.ip, h.path, h.method, h.user_agent ?? '—'])} empty="Aucune intrusion piégée pour l'instant." /></div>
-      <div className="card"><h3>Événements critiques récents</h3><Table head={['Date', 'Type', 'IP', 'Détail']} rows={(o.criticalEvents ?? []).map((e: any) => [fmtDate(e.created_at), e.type, e.ip ?? '—', (e.detail ?? '').slice(0, 120)])} empty="Aucun." /></div>
+      <div className="card"><h3>Événements critiques récents</h3><Table head={['Date', 'Type', 'IP', 'Détail']} rows={(o.criticalEvents ?? []).map((e: any) => [fmtDate(e.created_at), <span key="t" title={e.type}>{nomEvenement(e.type)}</span>, e.ip ?? '—', (e.detail ?? '').slice(0, 120)])} empty="Aucun." /></div>
       <div className="card"><h3>Nouvel appareil / IP détecté chez un utilisateur</h3><Table head={['Date', 'IP']} rows={(o.newDevices ?? []).map((d: any) => [fmtDate(d.created_at), d.ip ?? '—'])} empty="Aucun." /><p className="tiny">L'utilisateur reçoit automatiquement un email de vigilance ; une IP seule ne permet pas de détecter de façon fiable un VPN sans service tiers payant (non configuré par défaut).</p></div>
     </div>}
     {view === 'retraits' && <div className="card"><Alert>Chaque retrait — automatique ou lancé depuis l'admin — exige qu'un lien envoyé par email à votre adresse soit cliqué avant toute exécution réelle.</Alert>
@@ -266,7 +266,7 @@ function Insights() {
 function Moderation() {
   const l = useAsync(() => api('/api/admin/marketplace?status=pending', A)); const a = useAction();
   return (<div className="stack"><Err error={a.error || l.error} />{((l.data as any)?.listings ?? []).length === 0 && !l.loading && <p className="muted">Aucune annonce à relire.</p>}
-    {((l.data as any)?.listings ?? []).map((x: any) => <div className="card" key={x.id}><div className="row between"><h3 style={{ margin: 0 }}>{x.title}</h3><span className="chip">{x.kind}</span></div><p>{x.description}</p><p className="tiny">Par {x.owner}</p><pre>{JSON.stringify(x.payload, null, 2)}</pre>
+    {((l.data as any)?.listings ?? []).map((x: any) => <div className="card" key={x.id}><div className="row between"><h3 style={{ margin: 0 }}>{x.title}</h3><span className="chip">{x.kind === 'agent' ? 'Agent' : 'Enchaînement'}</span></div><p>{x.description}</p><p className="tiny">Par {x.owner}</p><pre>{JSON.stringify(x.payload, null, 2)}</pre>
       <div className="row"><button className="btn sm primary" onClick={() => a.run(async () => { await api(`/api/admin/marketplace/${x.id}/moderate`, { body: { decision: 'approved' }, admin: true }); l.reload(); })}>Approuver</button><button className="btn sm danger" onClick={() => a.run(async () => { await api(`/api/admin/marketplace/${x.id}/moderate`, { body: { decision: 'rejected' }, admin: true }); l.reload(); })}>Refuser</button></div></div>)}</div>);
 }
 

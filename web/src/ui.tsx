@@ -215,6 +215,16 @@ export const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString('f
 export const fmtMoney = (n: number, cur: string) => `${new Intl.NumberFormat('fr-FR').format(n)} ${cur}`;
 export const fmtNum = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
 
+/** Libellés français des codes du serveur. Un code absent s'affiche tel quel : rien n'est masqué. */
+const STATUT: Record<string, string> = { succeeded: 'réussi', sent: 'envoyé', confirmed: 'confirmé', active: 'actif', approved: 'approuvé', done: 'terminé', ok: 'en ordre', manual_done: 'validé à la main', no_payment_required: 'sans paiement', paid: 'payé', published: 'publié', failed: 'échec', abandoned: 'abandonné', rejected: 'refusé', revoked: 'révoqué', suspended: 'suspendu', critical: 'critique', high: 'élevée', medium: 'moyenne', low: 'faible', info: 'information', review: 'à vérifier', discarded: 'écarté', expired: 'expiré', mismatch: 'écart', reconnect: 'à relier de nouveau', pending: 'en attente', held: 'retenu', sending: 'envoi en cours', open: 'ouvert', degraded: 'dégradé', draft: 'brouillon', incomplete: 'incomplet', publishing: 'publication en cours', queued: 'en file', running: 'en cours', skipped: 'ignoré' };
+const EVENEMENT: Record<string, string> = { account_locked: 'Compte bloqué après des échecs', admin_2fa_failed: 'Administration : code refusé', admin_login: 'Administration : connexion', admin_login_unknown: 'Administration : adresse inconnue', admin_recovery_code_used: 'Administration : code de secours utilisé', admin_session_ip_changed: "Administration : changement d'adresse IP", admin_session_revoked_device_mismatch: "Administration : session coupée, autre appareil", admin_webauthn_failed: 'Clé de sécurité refusée', admin_webauthn_login: 'Connexion par clé de sécurité', admin_webauthn_registered: 'Clé de sécurité ajoutée', admin_webauthn_unknown_credential: 'Clé de sécurité inconnue', ai_budget_exceeded: "Budget d'IA dépassé", burst_rate_limited: 'Trop de demandes', correlated_threat_detected: 'Plusieurs signes d’attaque', error_rate_high: "Trop d'erreurs", honeypot_triggered: 'Piège déclenché', ip_blocked: 'Adresse IP bloquée', login_failures_rising: 'Échecs de connexion en hausse', login_no_device_id: 'Connexion sans identifiant d’appareil', malformed_body_rejected: 'Demande illisible refusée', new_device_login: 'Connexion depuis un nouvel appareil', password_reset: 'Mot de passe changé', path_probe: 'Recherche de pages cachées', payment_amount_mismatch: 'Montant payé différent', payment_flagged: 'Paiement à vérifier', payout_confirmation_requested: 'Retrait à confirmer', payout_confirmed: 'Retrait confirmé', payout_failed: 'Retrait échoué', session_auto_revoked: 'Session coupée automatiquement', signup_burst: "Vague d'inscriptions", signup_rate_limited: 'Inscriptions limitées', social_connect_failed: 'Compte social non relié', social_connected: 'Compte social relié', social_post_confirmed_manual: 'Publication validée à la main', social_post_failed: 'Publication échouée', social_post_published: 'Publication envoyée', webhook_signature_invalid: 'Avis de paiement mal signé', webhook_token_mismatch: 'Avis de paiement non reconnu' };
+const OFFRE: Record<string, string> = { pro: 'Velyra Pro', social_pro: 'Velyra Social', tiktok_pro: 'Option TikTok avancée' };
+const RESEAU: Record<string, string> = { tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', whatsapp: 'WhatsApp' };
+const lire = (t: Record<string, string>) => (c?: string | null) => (c ? t[c] ?? c : '—');
+export const nomEvenement = lire(EVENEMENT), nomOffre = (c?: string | null) => (c?.startsWith('tokens_') ? `${c.slice(7)} jetons` : lire(OFFRE)(c)), nomReseau = lire(RESEAU);
+const REGIONS = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['fr'], { type: 'region' }) : null;
+export function nomPays(c?: string | null): string { if (!c) return 'non renseigné'; try { return REGIONS?.of(c) ?? c; } catch { return c; } }
+
 export function StatusChip({ s }: { s: string }) {
   // F6 : statuts couvrants, verifies un par un dans le code serveur (server/services/*.ts,
   // server/providers/stripe.ts) avant d'etre classes ici. Un statut absent des 3 listes
@@ -228,7 +238,7 @@ export function StatusChip({ s }: { s: string }) {
     'discarded', 'expired', 'mismatch', 'reconnect'].includes(s);
   const warn = ['pending', 'held', 'sending', 'medium', 'open',
     'degraded', 'draft', 'incomplete', 'publishing', 'queued', 'running'].includes(s);
-  return <span className={`chip ${good ? 'good' : bad ? 'bad' : warn ? 'warn' : ''}`}>{s}</span>;
+  return <span className={`chip ${good ? 'good' : bad ? 'bad' : warn ? 'warn' : ''}`}>{STATUT[s] ?? s}</span>;
 }
 
 export function Table({ head, rows, empty = 'Rien à afficher pour le moment.' }: { head: string[]; rows: ReactNode[][]; empty?: string }) {

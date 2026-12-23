@@ -84,11 +84,11 @@ function Shell({ path, children, onLogout, admin }: { path: string; children: Re
         continue de masquer les deux champs de fichier (app1.tsx, app2.tsx) sans jamais redevenir visible au
         focus, ce qui serait correct pour eux mais pas pour un lien d'évitement clavier. */}
     <a className="skip-link" href="#contenu" onClick={allerAuContenu}>Aller au contenu</a>
-    <header className="top"><div className="wrap"><a className="brand" href={onLogout ? (admin ? '#/admin' : '#/app') : '#/'}><i aria-hidden="true" />Velyra AI{admin ? ' · admin' : ''}</a>
+    <header className={`top${admin ? ' vaste' : ''}`}><div className="wrap"><a className="brand" href={onLogout ? (admin ? '#/admin' : '#/app') : '#/'}><i aria-hidden="true" />Velyra AI{admin ? ' · admin' : ''}</a>
       {onLogout ? <>{!admin && <nav aria-label="Principal">{items.map(([p, l]) => <a key={p} href={`#${p}`} className={entree(path) === p ? 'on' : ''} aria-current={entree(path) === p ? 'page' : undefined}>{l}</a>)}</nav>}<span style={{ flex: 1 }} /></> : <span style={{ flex: 1 }} />}
       {onLogout ? (!admin && <button className="btn sm" onClick={onLogout}>Déconnexion</button>) : (!admin && <a className="btn sm" href="#/connexion">Connexion</a>)}</div></header>
     <main className="page" id="contenu" tabIndex={-1}>{!admin && <TransparencyBanner />}{children}</main>
-    <footer className="wrap tiny" style={{ paddingBottom: onLogout ? 90 : 24 }}><a href="#/confidentialite">Confidentialité</a> · <a href="#/conditions">Conditions d'utilisation</a> · <a href="#/conformite">Centre de conformité</a></footer>
+    <footer className={`wrap tiny${admin ? ' vaste' : ''}`} style={{ paddingBottom: onLogout ? 90 : 24 }}><a href="#/confidentialite">Confidentialité</a> · <a href="#/conditions">Conditions d'utilisation</a> · <a href="#/conformite">Centre de conformité</a></footer>
     {onLogout && (admin
       ? (() => { const ActiveIcon = active![2]; return <nav className="tabbar" aria-label="Navigation mobile"><button type="button" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><b aria-hidden="true"><ActiveIcon /></b>{active![1]}<span aria-hidden="true" className="chev"><IconChevronDown /></span></button></nav>; })()
       : <nav className="tabbar" aria-label="Navigation mobile">{items.map(([p, l, Icon]) => <a key={p} href={`#${p}`} className={entree(path) === p ? 'on' : ''} aria-current={entree(path) === p ? 'page' : undefined}><b aria-hidden="true"><Icon /></b>{l}</a>)}</nav>)}
