@@ -222,7 +222,8 @@ test('monnaie du pays : prix fixé, sinon converti ; débit en dollars annoncé 
   const gh = await lire('GH'); assert.equal(pro(gh).price.currency, 'GHS'); assert.equal(pro(gh).price.converted, true);
   assert.ok(gh.methods.every((m: any) => m.currency === 'USD')); assert.equal(pro(gh).charges.USD, 9);
   assert.ok((await lire('CD')).plans.every((p: any) => p.price.currency === 'CDF' && p.price.amount % 5 === 0), 'jetons compris');
-  const u = await t.user({ country: 'GH' }); const co = await checkout(u, { planCode: 'pro', country: 'GH', method: 'mtn' });
+  assert.deepEqual(gh.methods.map((m: any) => m.id), ['card'], 'pas de portefeuille mobile débité en dollars');
+  const u = await t.user({ country: 'GH' }); const co = await checkout(u, { planCode: 'pro', country: 'GH', method: 'card', billing: { firstName: 'Ama', lastName: 'Test', address: '1 rue X', city: 'Accra', zip: '00233', phone: '+233200000000' } });
   assert.equal(co.body.amount, 9); assert.equal(co.body.currency, 'USD');
   const adm = await t.admin(); const put = (body: any) => t.call('PUT', '/api/admin/plans/pro/price', { body, token: adm.token, ip: adm.ip, device: adm.device });
   assert.equal((await put({ currency: 'GHS', amount: 99 })).status, 200); assert.equal((await put({ currency: 'ZZZ', amount: 99 })).status, 400);

@@ -2,7 +2,7 @@ import type { Db } from '../db/index.js';
 import { config } from '../config.js';
 import { hit } from '../lib/ratelimit.js';
 import { HttpError, addDays, bad, conflict, forbidden, nowIso, parseJson, str, uid } from '../lib/util.js';
-import { COUNTRIES, MOBILE_METHODS, chargeCurrency, methodsFor, refusStripe, viaStripe, type Method } from '../data/regions.js';
+import { COUNTRIES, MOBILE_METHODS, chargeCurrency, methodsIn, refusStripe, viaStripe, type Method } from '../data/regions.js';
 import { priceIn } from './rates.js';
 import type { PaymentProvider, VerifyResult } from '../providers/types.js';
 import type { UserRow } from './auth.js';
@@ -53,7 +53,7 @@ export async function seedPlans(db: Db) {
 export async function listPlans(db: Db, country: string | null) {
   const c = country ? COUNTRIES[country] : undefined;
   // Chaque moyen indique la devise débitée : elle diffère de la monnaie affichée quand aucun prestataire ne l'accepte.
-  const methods = c ? methodsFor(c.region).map((m) => ({ ...m, currency: chargeCurrency(c, m.id), billing: m.id === 'card' && !viaStripe(c, m.id) })) : [];
+  const methods = c ? methodsIn(c).map((m) => ({ ...m, currency: chargeCurrency(c, m.id), billing: m.id === 'card' && !viaStripe(c, m.id) })) : [];
   const charged = [...new Set(methods.filter((m) => m.available).map((m) => m.currency))];
   const plans = await db.query<any>(`SELECT * FROM plans WHERE active=1 ORDER BY code`);
   const out = [];
@@ -82,7 +82,7 @@ export async function createCheckout(db: Db, primary: PaymentProvider, user: Use
   const c = COUNTRIES[country];
   if (!c) throw bad('invalid_country', 'Pays inconnu');
   const method = str(b.method, 'moyen de paiement', { max: 20 }) as Method;
-  const allowed = methodsFor(c.region).find((m) => m.id === method);
+  const allowed = methodsIn(c).find((m) => m.id === method);
   if (!allowed) throw bad('method_not_offered', 'Ce moyen de paiement n\'est pas proposé dans votre région');
   if (!allowed.available) throw bad('method_unavailable', allowed.note ?? 'Moyen de paiement indisponible');
 

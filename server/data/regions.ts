@@ -140,4 +140,7 @@ export function methodsFor(region: Region, stripe = stripeOn()): MethodInfo[] {
 
 export const MOBILE_METHODS: Method[] = ['wave', 'mtn', 'orange', 'moov'];
 export const countryList = () => Object.entries(COUNTRIES).map(([code, c]) => ({ code, ...c })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+/** Moyens proposés dans un pays : un portefeuille mobile se débite en monnaie locale, donc seulement là où CinetPay l'accepte. */
+export const methodsIn = (c: Country): MethodInfo[] => methodsFor(c.region).filter((m) => !(MOBILE_METHODS as readonly string[]).includes(m.id) || CINETPAY_CURRENCIES.has(c.currency));
+
 export const PHONE_PREFIX: Record<string, string> = { CI: '225', SN: '221', ML: '223', BF: '226', NE: '227', TG: '228', BJ: '229', GW: '245', GN: '224', GH: '233', NG: '234', CM: '237', GA: '241', CG: '242', CD: '243', TD: '235', CF: '236' };
