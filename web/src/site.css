@@ -38,6 +38,13 @@ main.page.pub{padding:0;overflow-x:clip}
 .avis:not(:empty){background:var(--encre);padding:14px max(20px,4.4vw)} .avis:empty{display:none}
 .site .avis .card{background:none;border:0;padding:0;margin:0 auto!important;max-width:1290px!important} .site .avis p,.site .avis a{color:#fff;font-size:1rem} .avis .btn{background:#fff;color:var(--encre);border-color:#fff}
 
+/* Programme viral */
+.decollage{background:var(--bleu);color:#fff} .decollage .haut{display:grid;grid-template-columns:7fr 5fr;gap:24px 60px;align-items:end} .decollage .haut>p{font-size:1.25rem;line-height:1.5;margin:0}
+.courses{margin:clamp(40px,5vw,72px) 0} .courses>div{padding:18px 0 22px} .courses p{margin:0 0 12px;font-size:clamp(1.2rem,2vw,1.6rem);font-weight:600;letter-spacing:-.02em;line-height:1.25} .courses b{display:inline-block;width:1.7em} .courses i{display:block;height:clamp(40px,5vw,60px);width:max(var(--l),104px);border-radius:14px;background:#4d60ff;font-style:normal;font-weight:600;position:relative} .courses i span{position:absolute;right:16px;top:50%;transform:translateY(-50%);white-space:nowrap} .courses .gagne i{background:#fff;color:var(--bleu);font-size:1.25rem} .decollage .courses .note{color:#fff;font-size:1rem;font-weight:400;letter-spacing:0;margin:14px 0 0}
+.promesses{display:grid;grid-template-columns:1fr 1fr;gap:30px 60px} .promesses h3{font-size:clamp(1.4rem,2.2vw,1.9rem);letter-spacing:-.03em;margin:0 0 14px} .promesses ul{list-style:none;margin:0;padding:0} .promesses li{padding:14px 0;border-top:1.5px solid rgba(255,255,255,.4);line-height:1.4}
+@media(max-width:800px){.decollage .haut,.promesses{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.courses i{transform-origin:left;clip-path:inset(0 100% 0 0 round 14px);transition:clip-path 1.3s calc(var(--i)*220ms) var(--file)} .courses.vu i{clip-path:inset(0 0 0 0 round 14px)}}
+
 /* Programmes par pays */
 .programmes-p ul{list-style:none;margin:clamp(32px,4vw,60px) 0 28px;padding:0} .programmes-p li{display:grid;grid-template-columns:minmax(120px,3fr) minmax(0,7fr) auto;gap:6px 28px;align-items:baseline;padding:20px 0;border-top:1.5px solid var(--trait)} .programmes-p li:last-child{border-bottom:1.5px solid var(--trait)} .programmes-p li b{font-size:clamp(1.4rem,2.2vw,2rem);font-weight:600;letter-spacing:-.03em} .programmes-p li span{color:var(--gris)} .programmes-p em{font-style:normal;font-weight:600;padding:8px 18px;border-radius:99px;background:#eff0f5;color:var(--gris);white-space:nowrap} .programmes-p .ouvert{background:var(--bleu);color:#fff} .programmes-p .doute{background:none;box-shadow:inset 0 0 0 1.5px #8a8fa3}
 @media(max-width:700px){.programmes-p li{grid-template-columns:1fr auto} .programmes-p li span{grid-column:1/-1;grid-row:2}}

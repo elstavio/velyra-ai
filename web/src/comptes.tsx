@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from './api';
 import { Alert, CountUp, Err, Field, Loading, Table, fmtDate, fmtNum, go, useAction, useAsync, useConfirm } from './ui';
 import { Onboarding, type Me } from './app1';
-import { IconAgents, IconApi, IconArrow, IconChat, IconDocs, IconMarketplace, IconMemory, IconTrend, IconWorkflow, LogoFacebook, LogoInstagram, LogoTikTok, LogoWhatsApp, LogoYouTube, type IconCmp } from './icons';
+import { IconAgents, IconApi, IconArrow, IconChat, IconDocs, IconInsights, IconMarketplace, IconMemory, IconTrend, IconWorkflow, LogoFacebook, LogoInstagram, LogoTikTok, LogoWhatsApp, LogoYouTube, type IconCmp } from './icons';
 
 export const LOGOS: Record<string, IconCmp> = { tiktok: LogoTikTok, youtube: LogoYouTube, facebook: LogoFacebook, instagram: LogoInstagram, whatsapp: LogoWhatsApp };
 const RESEAUX: [string, string][] = [['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube']];
@@ -50,9 +50,11 @@ export function Accueil({ me, cfg, reload }: { me: Me; cfg: any; reload: () => v
   </div>);
 }
 
+/** Les actions qui passent par une vidéo ouvrent le programme viral, avec le sujet qui a déjà marché quand il y en a un. */
+const suite = (x: any) => (/^(Refaites|Testez|Publiez|Terminez|Posez|Tenez)/.test(x.titre) ? `#/app/viral?${new URLSearchParams({ compte: x.c?.id ?? x.id ?? '', sujet: /^Refaites «\s*(.+?)\s*»/.exec(x.titre)?.[1] ?? '' })}` : null);
 function Actions({ l }: { l: any[] }) {
   return <ol className="actions-l">{l.map((x, i) => <li key={i}><div><b>{x.titre}</b><p>{x.pourquoi}{x.c ? <span className="tiny"> {x.c.displayName}, {nomDe(x.c.platform)}</span> : null}</p></div>
-    <a className="btn sm" href={`#/app/creer?${new URLSearchParams({ sujet: x.titre, reseau: x.c?.platform ?? x.p ?? 'general', type: 'script' })}`}>Écrire le contenu</a></li>)}</ol>;
+    {suite(x) && <a className="btn sm" href={suite(x)!}>Préparer la vidéo</a>}</li>)}</ol>;
 }
 
 /* ------------------------------------------------------------------ Relier un compte : l'accord d'abord */
@@ -129,7 +131,7 @@ export function Analyse({ id, me, cfg }: { id: string; me: Me; cfg: any }) {
   const r = useAsync(() => api('/api/social/accounts'), [id]); const a = useAction(); const { ask, node } = useConfirm(); const c = ((r.data as any)?.accounts ?? []).find((x: any) => x.id === id);
   if (r.loading && !r.data) return <Loading />; if (!c) return <Alert kind="err">Ce compte n'existe plus. <a href="#/app">Retour à l'accueil</a></Alert>;
   const d = c.diagnostic, social = me.entitlements.socialAccess, attendre = c.nextSyncAt && Date.parse(c.nextSyncAt) > Date.now() && c.status === 'active';
-  const supprimer = () => ask({ title: 'Déconnecter ce compte ?', message: "Son accès, ses chiffres et ses relevés seront supprimés de Velyra. L'autorisation est aussi retirée chez la plateforme quand elle le permet.", confirmLabel: 'Déconnecter', danger: true, onConfirm: async () => { await api(`/api/social/accounts/${id}`, { method: 'DELETE' }); go('/app'); } });
+  const supprimer = () => ask({ title: 'Déconnecter ce compte ?', message: "Son accès, ses chiffres, ses relevés et ses essais du programme viral seront supprimés de Velyra. L'autorisation est aussi retirée chez la plateforme quand elle le permet.", confirmLabel: 'Déconnecter', danger: true, onConfirm: async () => { await api(`/api/social/accounts/${id}`, { method: 'DELETE' }); go('/app'); } });
   return (<div className="stack fadein comptes">{node}
     <p className="retour"><a href="#/app">Tous mes comptes</a></p>
     <section className="bandeau analyse">
@@ -148,8 +150,8 @@ export function Analyse({ id, me, cfg }: { id: string; me: Me; cfg: any }) {
       {d.marche.length > 0 && <ul className="tops">{d.marche.map((x: any, i: number) => <li key={i}><b>{x.titre}</b><span>{x.vues != null ? `${fmtNum(x.vues)} vues, ` : ''}{fmtNum(x.interactions)} réactions{x.fois >= 1.5 ? `, ${x.fois.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} fois votre niveau habituel` : ''}</span></li>)}</ul>}
       {d.portee.signaux.length > 0 && <><dl className="signaux">{d.portee.signaux.map((s: any) => <div key={s.id} className={s.etat}><dt>{s.titre}</dt><dd><b>{s.valeur}</b><span>{s.explication}</span></dd></div>)}</dl>
         <p className="tiny">Fort, moyen ou faible : ce sont des repères de lecture propres à Velyra, pas des règles publiées par {nomDe(c.platform)}.</p></>}</section>}
-    {d && d.actions.length > 0 && c.platform !== 'whatsapp' && <section><h2>À faire maintenant</h2><Actions l={d.actions.map((x: any) => ({ ...x, p: c.platform }))} /></section>}
-    {!social && c.platform !== 'whatsapp' && <section className="offre-s"><div><h2>Cette analyse est à vous. La suite, c'est de la mettre en œuvre.</h2><p>L'offre Social ajoute les analyses à volonté, des plans et des scripts écrits à partir de vos chiffres, et la publication avec vos deux accords. Elle ne garantit ni viralité ni monétisation.</p></div><a className="btn primary" href="#/offres">Voir l'offre et son prix</a></section>}
+    {d && d.actions.length > 0 && c.platform !== 'whatsapp' && <section><h2>À faire maintenant</h2><Actions l={d.actions.map((x: any) => ({ ...x, id }))} /></section>}
+    {!social && c.platform !== 'whatsapp' && <section className="offre-s"><div><h2>Cette analyse est à vous. La suite, c'est de la mettre en œuvre.</h2><p>Avec l'offre Social, le programme viral part de vos chiffres : trois versions par vidéo, un contrôle avant publication, la mesure de chaque essai. Ni la viralité ni la monétisation ne sont garanties.</p></div><a className="btn primary" href="#/offres">Voir l'offre et son prix</a></section>}
     <section className="reglages card"><h2>Confidentialité de ce compte</h2>
       <label><input type="checkbox" checked={c.aiUse} disabled={a.busy} onChange={(e) => { const aiUse = e.target.checked; a.run(async () => { await api(`/api/social/accounts/${id}/settings`, { method: 'PUT', body: { aiUse } }); r.reload(); }); }} /><span>L'assistant IA peut utiliser ces chiffres pour écrire mes contenus</span></label>
       <button className="btn sm danger" onClick={supprimer}>Déconnecter et supprimer les chiffres</button></section>
@@ -157,8 +159,8 @@ export function Analyse({ id, me, cfg }: { id: string; me: Me; cfg: any }) {
 }
 
 /* ------------------------------------------------------------------ Outils généraux, regroupés */
-const OUTILS: [string, string, string, IconCmp][] = [['/app/chat', 'Discuter', "Posez une question à l'assistant.", IconChat], ['/app/memoire', 'Mémoire', "Ce que l'assistant retient de vous.", IconMemory], ['/app/documents', 'Documents', 'Importez, puis cherchez dedans.', IconDocs], ['/app/agents', 'Agents', 'Un assistant par tâche.', IconAgents], ['/app/workflows', 'Workflows', 'Enchaînez plusieurs étapes.', IconWorkflow], ['/app/tiktok', 'Historique TikTok', 'Import CSV et suivi détaillé.', IconTrend], ['/app/marketplace', 'Marketplace', "Les agents d'autres membres.", IconMarketplace], ['/app/api', 'API', 'Branchez Velyra ailleurs.', IconApi]];
-const SERVICE: Record<string, string> = { chat: 'Conversation', workflow_step: 'Étape de workflow', tiktok_analysis: 'Analyse TikTok', social_content: 'Contenu', social_draft: 'Brouillon' };
+const OUTILS: [string, string, string, IconCmp][] = [['/app/creer', 'Écrire', 'Plan de la semaine, légendes, messages de vente.', IconInsights], ['/app/chat', 'Discuter', "Posez une question à l'assistant.", IconChat], ['/app/memoire', 'Mémoire', "Ce que l'assistant retient de vous.", IconMemory], ['/app/documents', 'Documents', 'Importez, puis cherchez dedans.', IconDocs], ['/app/agents', 'Agents', 'Un assistant par tâche.', IconAgents], ['/app/workflows', 'Workflows', 'Enchaînez plusieurs étapes.', IconWorkflow], ['/app/tiktok', 'Historique TikTok', 'Import CSV et suivi détaillé.', IconTrend], ['/app/marketplace', 'Marketplace', "Les agents d'autres membres.", IconMarketplace], ['/app/api', 'API', 'Branchez Velyra ailleurs.', IconApi]];
+const SERVICE: Record<string, string> = { chat: 'Conversation', workflow_step: 'Étape de workflow', tiktok_analysis: 'Analyse TikTok', social_content: 'Contenu', social_draft: 'Brouillon', viral: 'Programme viral' };
 const ETAT: Record<string, string> = { done: 'terminée', failed: 'échouée', running: 'en cours' };
 export function Outils({ me }: { me: Me }) {
   const e = me.entitlements; const t = useAsync(() => api('/api/tasks?limit=8')); const l = ((t.data as any)?.tasks ?? []) as any[];

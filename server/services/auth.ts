@@ -333,7 +333,7 @@ export async function deleteAccount(db: Db, user: UserRow, b: { password?: unkno
     for (const c of convs) await t.run(`DELETE FROM messages WHERE conversation_id=$1`, [c.id]);
     await t.run(`DELETE FROM marketplace_listings WHERE owner_id=$1`, [user.id]);
     for (const tbl of ['tiktok_accounts', 'tasks', 'sessions', 'otp_codes', 'known_devices', 'login_challenges', 'login_logs', 'fraud_reports', 'subscriptions',
-      'conversations', 'memories', 'documents', 'doc_chunks', 'agents', 'workflows', 'workflow_runs', 'api_keys', 'social_accounts', 'social_consents', 'social_content', 'post_approvals', 'social_posts', 'oauth_states'])
+      'conversations', 'memories', 'documents', 'doc_chunks', 'agents', 'workflows', 'workflow_runs', 'api_keys', 'social_accounts', 'social_consents', 'social_content', 'viral_essais', 'post_approvals', 'social_posts', 'oauth_states'])
       await t.run(`DELETE FROM ${tbl} WHERE user_id=$1`, [user.id]);
     await t.run(`UPDATE payments SET user_id=NULL WHERE user_id=$1`, [user.id]);
     await t.run(`UPDATE security_events SET user_id=NULL WHERE user_id=$1`, [user.id]); // le hash chaîné couvre user_id : voir note README

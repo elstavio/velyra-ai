@@ -142,7 +142,7 @@ export function ComplianceCenter({ tab: path }: { tab: string }) {
           <div className="card"><h3>Zéro piège</h3><p className="muted">Aucune case précochée, aucun bouton d'annulation caché : l'abonnement n'a pas de renouvellement automatique (donc rien à « annuler en vitesse »), et la suppression de compte est un vrai bouton dans Compte, pas un parcours caché derrière un support à contacter.</p></div>
           <div className="card"><h3>Zéro frais caché</h3><p className="muted">Le prix affiché dans votre devise avant paiement est le prix final ; il n'y a pas de frais ajoutés à l'étape de paiement.</p></div>
           <div className="card"><h3>Zéro faux avis</h3><p className="muted">Vérifié dans le code source : aucun témoignage, note ou avis client n'est affiché nulle part dans l'application — ni vrai ni inventé. S'il y en a un jour, ce seront de vrais avis attribuables.</p></div>
-          <div className="card"><h3>Zéro promesse non prouvée</h3><p className="muted">La page d'accueil dit explicitement « aucune promesse de viralité » pour l'analyse TikTok, et les CGU rappellent que les réponses de l'IA peuvent être inexactes. Aucun chiffre de performance n'est avancé sans donnée réelle derrière.</p></div>
+          <div className="card"><h3>Zéro promesse non prouvée</h3><p className="muted">La page d'accueil et les offres affichent ce qui n'est pas garanti (viralité, abonnés, monétisation), et les CGU rappellent que les réponses de l'IA peuvent être inexactes. Aucun chiffre de performance n'est avancé sans donnée réelle derrière.</p></div>
         </div>
       )}
 

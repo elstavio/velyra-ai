@@ -48,6 +48,17 @@ function Programmes({ cfg }: { cfg: any }) {
   </div></section>);
 }
 
+/* ------------------------------------------------------------------ Programme viral : trois versions, un contrôle, une mesure */
+const VERSIONS: [string, number][] = [['Tu jettes tes sandales trop tôt.', 0.9], ['Regarde cette semelle avant et après.', 6.2], ['L’erreur que tout le monde fait avec la colle.', 2.1]];
+function Decollage() {
+  const e: any = useAsync(() => api('/api/engagements')).data; const [ref, vu] = useVu<HTMLDivElement>('-20%');
+  return (<section className="decollage"><div className="large">
+    <div className="haut"><Titre>Donnez à chaque vidéo ses meilleures chances.</Titre><p>Un sujet, trois débuts différents. Vous publiez, Velyra compare avec votre niveau habituel, et la vidéo suivante part de ce qui a marché.</p></div>
+    <div ref={ref} className={`courses ${vu ? 'vu' : ''}`}>{VERSIONS.map(([t, f], i) => <div key={t} className={f > 5 ? 'gagne' : ''} style={{ ['--l' as any]: `${(f / 6.2) * 100}%`, ['--i' as any]: i }}><p><b>{'ABC'[i]}</b>{t}</p><i><span>{f.toLocaleString('fr-FR')} fois</span></i></div>)}<p className="note">Exemple fictif. Le chiffre compare les vues à celles d'une vidéo habituelle du même compte.</p></div>
+    {e && <div className="promesses"><div><h3>Ce que vous obtenez</h3><ul>{e.fourni.map((x: string) => <li key={x}>{x}</li>)}</ul></div><div><h3>Ce qui n'est pas garanti</h3><ul>{e.nonGaranti.map((x: string) => <li key={x}>{x}</li>)}</ul></div></div>}
+  </div></section>);
+}
+
 /* ------------------------------------------------------------------ Mémoire */
 interface Exemple { nom: string; demande: string; souvenirs: [string, string]; avec: [string, string]; sans: [string, string] }
 const EXEMPLES: Exemple[] = [
@@ -128,7 +139,7 @@ function DoubleAccord() {
 /* ------------------------------------------------------------------ Prix */
 const QUESTIONS: [string, string][] = [
   ['Que me dit l’analyse avant de payer\u00a0?', 'Si votre compte remplit les conditions officielles de monétisation, ce qui lui manque, et si vos résultats montrent une piste pour toucher plus de monde. Trois comptes sont inclus gratuitement.'],
-  ['Pouvez-vous garantir une vidéo virale\u00a0?', 'Non, personne ne le peut. Velyra repère ce qui a déjà marché chez vous et vous aide à le reproduire. Il ne vend ni abonnés ni faux j’aime.'],
+  ['Pouvez-vous garantir une vidéo virale\u00a0?', 'Non, personne ne le peut : chaque réseau décide seul. Velyra augmente vos chances avec trois versions par vidéo, un contrôle et une mesure. Il ne vend ni abonnés ni faux j’aime.'],
   ['Dois-je vous donner mon mot de passe\u00a0?', 'Jamais. La connexion se fait sur le site officiel du réseau. Vous pouvez aussi recopier vos chiffres sans rien relier.'],
   ['Les tâches gratuites demandent-elles une carte bancaire\u00a0?', 'Non. Elles demandent une adresse email et un numéro de téléphone confirmés, avec un seul compte par numéro.'],
   ['Dans quelle monnaie vais-je payer\u00a0?', 'Le prix s’affiche dans la monnaie du pays que vous choisissez. Si aucun prestataire de paiement ne l’accepte, le montant débité en dollars est indiqué à côté, avant de payer.'],
@@ -180,6 +191,7 @@ export function Landing({ cfg }: { cfg: any }) {
     </div></section>
     <div className="avis"><TransparencyBanner /></div>
     <Programmes cfg={cfg} />
+    <Decollage />
     <Memoire />
     <Chaine />
     <section className="outils"><div className="large"><Titre>Tout le reste est au même endroit.</Titre><ul>{OUTILS.map((o) => <Outil key={o[0]} o={o} />)}</ul></div></section>

@@ -1,3 +1,4 @@
+import { Engagements } from './viral';
 import { useEffect, useState } from 'react';
 import { api, download, tokens } from './api';
 import { Alert, Bars, Err, Field, Loading, StatusChip, Table, fmtDate, fmtMoney, fmtNum, go, rovingTabsKeyDown, useAction, useAsync } from './ui';
@@ -119,7 +120,7 @@ function TikTokAccount({ id, me, onDelete }: { id: string; me: Me; onDelete: () 
 export function Pricing({ me, cfg, reload }: { me: Me; cfg: any; reload: () => void }) {
   const [country, setCountry] = useState(me.user.country ?? '');
   const p = useAsync(() => api(`/api/plans${country ? `?country=${country}` : ''}`), [country]); const [method, setMethod] = useState(''); const [plan, setPlan] = useState(''); const a = useAction();
-  const d: any = p.data; const methods = (d?.methods ?? []) as any[];
+  const eng = useAsync(() => api('/api/engagements')); const d: any = p.data; const methods = (d?.methods ?? []) as any[];
   const isPack = (x: any) => (x.features ?? []).some((f: string) => f.startsWith('tokens:')); const packs = ((d?.plans ?? []) as any[]).filter(isPack).sort((a, b) => Number(a.features[0].slice(7)) - Number(b.features[0].slice(7)));
   const [bill, setBill] = useState<Record<string, string>>({}); const CHAMPS = [['firstName', 'Prénom', 'given-name'], ['lastName', 'Nom', 'family-name'], ['address', 'Adresse', 'street-address'], ['city', 'Ville', 'address-level2'], ['zip', 'Code postal', 'postal-code'], ['phone', 'Téléphone', 'tel']];
   const moyen = methods.find((m) => m.id === method); const needsBilling = !!moyen?.billing; const choisie = (d?.plans ?? []).find((x: any) => x.code === plan); const debit = moyen && moyen.currency !== d?.currency ? choisie?.charges?.[moyen.currency] : null;
@@ -136,6 +137,7 @@ export function Pricing({ me, cfg, reload }: { me: Me; cfg: any; reload: () => v
       {country && d && (<>
         <div className="grid">{d.plans.filter((x: any) => !isPack(x)).sort((x: any, y: any) => Number(y.features.includes('social')) - Number(x.features.includes('social'))).map((x: any) => (<button key={x.code} type="button" className={`card pick ${plan === x.code ? 'sel' : ''}`} onClick={() => setPlan(x.code)} aria-pressed={plan === x.code}>
           <h3>{x.name}</h3><p className="muted">{x.description}</p><div className="bignum sm">{x.price ? fmtMoney(x.price.amount, x.price.currency) : 'Prix indisponible'}</div><p className="tiny">pour {x.durationDays} jours, sans renouvellement automatique</p></button>))}</div>
+        <Engagements e={eng.data} />
         <h3>Jetons <span className="tiny">(1 jeton = 1 tâche IA · sans date d'expiration · consommés après votre abonnement et vos essais gratuits)</span></h3>
         <p className="tiny" style={{ marginTop: -6 }}>Solde actuel : <b>{fmtNum(me.entitlements.tokens ?? 0)}</b> jeton(s). Vous êtes prévenu par email quand il vous en reste 10 puis 0.</p>
         <div className="grid">{packs.map((x: any) => { const n = Number(x.features[0].slice(7)); return (<button key={x.code} type="button" className={`card pick ${plan === x.code ? 'sel' : ''}`} onClick={() => setPlan(x.code)} aria-pressed={plan === x.code}>

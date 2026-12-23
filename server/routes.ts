@@ -1,4 +1,6 @@
 import { PROGRAMMES, VERIFIE } from './data/monetisation.js';
+import { ENGAGEMENTS } from './data/algorithme.js';
+import * as viral from './services/viral.js';
 import { priceIn, ratesInfo } from './services/rates.js';
 import { config } from './config.js';
 import type { App } from './app.js';
@@ -102,7 +104,7 @@ export function buildRouter(app: App): Router {
       payments: await db.query(`SELECT provider_ref,plan_code,amount,currency,status,created_at FROM payments WHERE user_id=$1`, [id]),
       conversations: await db.query(`SELECT c.id,c.title,c.created_at FROM conversations c WHERE c.user_id=$1`, [id]),
       memories: await know.listMemories(db, id), documents: await know.listDocuments(db, id), agents: await db.query(`SELECT name,description,system_prompt FROM agents WHERE user_id=$1`, [id]),
-      reseaux: await social.listAccounts(db, U(r)), accords: await db.query(`SELECT platform,version,ai_use,created_at FROM social_consents WHERE user_id=$1 ORDER BY created_at`, [id]),
+      reseaux: await social.listAccounts(db, U(r)), essais: await viral.lister(db, id), accords: await db.query(`SELECT platform,version,ai_use,created_at FROM social_consents WHERE user_id=$1 ORDER BY created_at`, [id]),
       loginHistory: await db.query(`SELECT ip,user_agent,success,created_at FROM login_logs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 200`, [id]),
     };
     return new Raw(200, JSON.stringify(data, null, 2), { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="velyra-mes-donnees.json"' });
@@ -282,6 +284,12 @@ export function buildRouter(app: App): Router {
   R.put('/api/social/drafts/:id', 'user', (r) => pub.updateDraft(db, U(r), r.params.id, r.body));
   R.del('/api/social/drafts/:id', 'user', async (r) => { await pub.deleteDraft(db, U(r).id, r.params.id); return { ok: true }; });
   R.post('/api/social/drafts/:id/publish', 'user', (r) => pub.publish(db, U(r), r.params.id, r.body, r.ip));
+  R.get('/api/viral', 'user', (r) => viral.programme(db, U(r)));
+  R.get('/api/engagements', 'none', () => ENGAGEMENTS);
+  R.post('/api/viral', 'user', (r) => viral.preparer(db, U(r), r.body));
+  R.post('/api/viral/:id/publiee', 'user', (r) => viral.publier(db, U(r), r.params.id, r.body));
+  R.post('/api/viral/:id/resultat', 'user', (r) => viral.mesurer(db, U(r), r.params.id, r.body));
+  R.del('/api/viral/:id', 'user', async (r) => { await viral.supprimer(db, U(r).id, r.params.id); return { ok: true }; });
   R.post('/api/social/content', 'user', (r) => social.createContent(db, U(r), r.body));
   R.get('/api/social/content', 'user', async (r) => ({ items: await social.listContent(db, U(r).id) }));
   R.del('/api/social/content/:id', 'user', async (r) => { await social.deleteContent(db, U(r).id, r.params.id); return { ok: true }; });

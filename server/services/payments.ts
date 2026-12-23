@@ -25,14 +25,14 @@ async function ensureTokenPacks(db: Db) {
 }
 export const packTokens = (features: unknown): number => { const f = parseJson<string[]>(typeof features === 'string' ? features : JSON.stringify(features ?? []), []).find((x) => x.startsWith('tokens:')); return f ? Number(f.slice(7)) || 0 : 0; };
 
-const DESC_SOCIAL = "Le diagnostic est gratuit. Cette offre sert à grandir : analyses à volonté, plan et scripts bâtis sur vos chiffres, brouillons et publication avec votre double accord, WhatsApp, jusqu'à 10 comptes. Tout Velyra Pro inclus (30 jours).";
+const DESC_SOCIAL = "Le programme viral, bâti sur vos chiffres : trois versions de chaque vidéo, contrôle avant publication, mesure de chaque essai. Avec analyses à volonté, publication après vos deux accords, WhatsApp, jusqu'à 10 comptes et tout Velyra Pro. Ni la viralité ni la monétisation ne sont garanties.";
 export async function seedPlans(db: Db) {
   const have = await db.get(`SELECT code FROM plans LIMIT 1`);
   // Prix en euros (Stripe, Europe) : exemples, ajoutés s'ils n'existent pas encore sans écraser vos réglages.
   const ensureEur = async () => { for (const [code, amt] of [['pro', 8], ['tiktok_pro', 4], ['social_pro', 14]] as const) await db.run(`INSERT INTO plan_prices (plan_code,currency,amount) VALUES ($1,'EUR',$2) ON CONFLICT (plan_code,currency) DO NOTHING`, [code, amt]); };
   // Offre « Social » : ajoutée aux bases existantes sans écraser vos réglages (prix d'EXEMPLE, à ajuster dans Admin › Offres et prix).
   const ensureSocial = async () => {
-    await db.run(`UPDATE plans SET description=$1 WHERE code='social_pro' AND description LIKE 'Tout Velyra Pro + connexion de vos comptes%'`, [DESC_SOCIAL]);
+    await db.run(`UPDATE plans SET description=$1 WHERE code='social_pro' AND (description LIKE 'Tout Velyra Pro + connexion de vos comptes%' OR description LIKE 'Le diagnostic est gratuit. Cette offre sert à grandir%')`, [DESC_SOCIAL]);
     if (await db.get(`SELECT code FROM plans WHERE code='social_pro'`)) return;
     await db.run(`INSERT INTO plans (code,name,description,duration_days,features,active) VALUES ('social_pro','Velyra Social',$2,30,$1,1)`, [JSON.stringify(['platform', 'social']), DESC_SOCIAL]);
     for (const [cur, amt] of Object.entries({ XOF: 9000, XAF: 9000, CDF: 27000, GNF: 144000, USD: 15 })) await db.run(`INSERT INTO plan_prices (plan_code,currency,amount) VALUES ('social_pro',$1,$2)`, [cur, amt]);

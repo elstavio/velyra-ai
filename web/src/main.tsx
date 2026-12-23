@@ -10,6 +10,7 @@ import { Accueil, Analyse, Outils, Relier } from './comptes';
 import { Account, Developer, Marketplace, PaymentReturn, Pricing, TikTok, Workflows } from './app2';
 import { ADMIN_GROUPS, AdminConsole, AdminLogin, TABS } from './admin';
 import { Creer, Publier } from './social';
+import { Viral } from './viral';
 import { ErrorBoundary, Loading, Modal, go, useHash } from './ui';
 // M4 : bibliothèque SVG centralisée (web/src/icons.tsx) — remplace les glyphes Unicode ci-dessous (NAV,
 // ADMIN_ICON, chevron) par des composants React. Voir icons.tsx pour la convention commune (20×20,
@@ -19,9 +20,9 @@ import {
   IconOffers, IconOverview, IconPayments, IconSecurity, IconSystem, IconTokens, IconTrend, IconUsers, IconWallet, IconWorkflow, type IconCmp,
 } from './icons';
 
-const NAV: [string, string, IconCmp][] = [['/app', 'Réseaux', IconTrend], ['/app/creer', 'Créer', IconInsights], ['/app/publier', 'Publier', IconNetwork], ['/app/outils', 'Outils', IconWorkflow], ['/offres', 'Offres', IconOffers], ['/app/compte', 'Compte', IconAccount]];
+const NAV: [string, string, IconCmp][] = [['/app', 'Réseaux', IconTrend], ['/app/viral', 'Viral', IconInsights], ['/app/publier', 'Publier', IconNetwork], ['/app/outils', 'Outils', IconWorkflow], ['/offres', 'Offres', IconOffers], ['/app/compte', 'Compte', IconAccount]];
 /** Une page intérieure garde allumée l'entrée du menu dont elle dépend. */
-const SOUS_OUTILS = ['/app/chat', '/app/memoire', '/app/documents', '/app/agents', '/app/workflows', '/app/marketplace', '/app/tiktok', '/app/api'];
+const SOUS_OUTILS = ['/app/creer', '/app/chat', '/app/memoire', '/app/documents', '/app/agents', '/app/workflows', '/app/marketplace', '/app/tiktok', '/app/api'];
 const entree = (p: string) => (SOUS_OUTILS.includes(p) ? '/app/outils' : p.startsWith('/app/reseaux') || p.startsWith('/app/relier') ? '/app' : p);
 void _A;
 
@@ -158,6 +159,7 @@ function App() {
       case '/app/agents': return <Agents />;
       case '/app/workflows': return <Workflows />;
       case '/app/marketplace': return <Marketplace />;
+      case '/app/viral': return <Viral key={hash} me={me} reload={loadMe} />;
       case '/app/creer': return <Creer key={hash} reload={loadMe} />;
       case '/app/publier': return <Publier reload={loadMe} />;
       case '/app/outils': return <Outils me={me} />;

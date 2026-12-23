@@ -16,6 +16,7 @@ export interface Diagnostic {
   monetisation: { verdict: 'possible' | 'proche' | 'pas_encore' | 'verifier' | 'pays' | 'sans_objet'; titre: string; resume: string; programmes: ResultatProgramme[]; verifie: string };
   portee: { verdict: 'prouve' | 'possible' | 'travail' | 'insuffisant'; titre: string; resume: string; signaux: Signal[] };
   marche: { titre: string; vues: number | null; interactions: number; fois: number | null; at: string | null }[]; marchePas: string[]; actions: { titre: string; pourquoi: string }[]; mesure: 'vues' | 'interactions';
+  /** Niveau habituel (médiane) d'une publication ; null sous 5 publications. */ habituel: number | null;
 }
 export interface Entree { platform: Platform; metrics: Metrics | null; pays: string | null; declare: Declare; releves: { day: string; followers: number | null }[]; manuel: boolean; now?: Date }
 
@@ -128,7 +129,7 @@ export function diagnostiquer(e: Entree): Diagnostic {
   const manque = m.programmes.filter((x) => x.statut === 'manque').flatMap((x) => x.conditions.filter((c) => c.etat === 'non').map((c) => ({ c, x })))[0];
   if (manque) actions.push({ titre: `Visez : ${manque.c.texte}`, pourquoi: `${manque.c.detail} C'est la condition à atteindre pour ${manque.x.nom}.` });
   if (actions.length < 2) actions.push({ titre: 'Relancez l’analyse après 5 nouvelles publications', pourquoi: 'Vous verrez si la tendance se confirme.' });
-  return { monetisation: m, portee: { verdict: p.verdict, titre: textes[0], resume: textes[1], signaux: p.S }, marche: p.marche, marchePas, actions: actions.slice(0, 4), mesure: p.mesure };
+  return { monetisation: m, portee: { verdict: p.verdict, titre: textes[0], resume: textes[1], signaux: p.S }, marche: p.marche, marchePas, actions: actions.slice(0, 4), mesure: p.mesure, habituel: p.l.length >= 5 ? p.med : null };
 }
 
 /** Résumé court pour l'agent de contenu (données calculées, pas d'instruction). */

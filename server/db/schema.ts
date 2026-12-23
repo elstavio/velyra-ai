@@ -173,6 +173,12 @@ const statements: string[] = [
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, platform TEXT NOT NULL, version TEXT NOT NULL, ai_use INTEGER NOT NULL, ip TEXT, created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS ix_social_consents ON social_consents(user_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS viral_essais (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, account_id TEXT, platform TEXT NOT NULL, topic TEXT NOT NULL, versions TEXT NOT NULL, output TEXT NOT NULL,
+    status TEXT NOT NULL, version INTEGER, controles TEXT, mesure TEXT, habituel INTEGER, resultat INTEGER, followers_avant INTEGER, followers_apres INTEGER, verdict TEXT,
+    published_at TEXT, measured_at TEXT, created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS ix_viral_essais ON viral_essais(user_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS social_content (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, platform TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, output TEXT NOT NULL, created_at TEXT NOT NULL
   )`,
@@ -291,7 +297,7 @@ export async function migrate(db: Db): Promise<void> {
 /** Tables exportées par la sauvegarde logique (ordre de restauration). */
 export const BACKUP_TABLES = [
   'users', 'plans', 'plan_prices', 'payments', 'subscriptions', 'wallets', 'wallet_ledger', 'payout_accounts', 'payouts',
-  'fraud_reports', 'security_events', 'ip_blocks', 'tasks', 'tiktok_accounts', 'tiktok_posts', 'tiktok_snapshots', 'social_accounts', 'social_snapshots', 'social_consents', 'social_content', 'token_balances', 'token_ledger', 'social_posts', 'post_approvals', 'integrity_findings',
+  'fraud_reports', 'security_events', 'ip_blocks', 'tasks', 'tiktok_accounts', 'tiktok_posts', 'tiktok_snapshots', 'social_accounts', 'social_snapshots', 'social_consents', 'social_content', 'viral_essais', 'token_balances', 'token_ledger', 'social_posts', 'post_approvals', 'integrity_findings',
   'ai_proposals', 'ai_runs', 'agent_runs', 'settings', 'audit_log', 'known_devices',
   'agents', 'conversations', 'messages', 'memories', 'documents', 'doc_chunks', 'workflows', 'workflow_runs', 'marketplace_listings', 'api_keys',
   'honeypot_hits', 'payout_confirmations', 'webauthn_credentials',
