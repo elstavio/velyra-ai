@@ -2,7 +2,7 @@ import type { Db } from '../db/index.js';
 import { config } from '../config.js';
 import { hit } from '../lib/ratelimit.js';
 import { HttpError, addDays, bad, conflict, forbidden, nowIso, parseJson, str, uid } from '../lib/util.js';
-import { COUNTRIES, MOBILE_METHODS, chargeCurrency, methodsIn, refusStripe, viaStripe, type Method } from '../data/regions.js';
+import { COUNTRIES, MOBILE_METHODS, chargeCurrency, demandeAdresse, methodsIn, refusStripe, viaStripe, type Method } from '../data/regions.js';
 import { priceIn } from './rates.js';
 import type { PaymentProvider, VerifyResult } from '../providers/types.js';
 import type { UserRow } from './auth.js';
@@ -55,7 +55,7 @@ export async function seedPlans(db: Db) {
 export async function listPlans(db: Db, country: string | null) {
   const c = country ? COUNTRIES[country] : undefined;
   // Chaque moyen indique la devise débitée : elle diffère de la monnaie affichée quand aucun prestataire ne l'accepte.
-  const methods = c ? methodsIn(c).map((m) => ({ ...m, currency: chargeCurrency(c, m.id), billing: m.id === 'card' && !viaStripe(c, m.id) })) : [];
+  const methods = c ? methodsIn(c).map((m) => ({ ...m, currency: chargeCurrency(c, m.id), billing: demandeAdresse(c, m.id) })) : [];
   const charged = [...new Set(methods.filter((m) => m.available).map((m) => m.currency))];
   const plans = await db.query<any>(`SELECT * FROM plans WHERE active=1 ORDER BY code`);
   const out = [];
@@ -98,7 +98,7 @@ export async function createCheckout(db: Db, primary: PaymentProvider, user: Use
 
   const isMobile = MOBILE_METHODS.includes(method);
   let customer;
-  if (!isMobile && provider.name !== 'stripe') {
+  if (demandeAdresse(c, method, !!stripe)) {
     const bl = b.billing ?? {};
     customer = {
       name: str(bl.firstName, 'prénom', { max: 60 }), surname: str(bl.lastName, 'nom', { max: 60 }), email: user.email,
@@ -116,7 +116,7 @@ export async function createCheckout(db: Db, primary: PaymentProvider, user: Use
     const r = await provider.init({
       method, customerEmail: user.email, cancelUrl: `${config.appUrl}/#/offres`,
       ref, amount: price.amount, currency, description: packTokens(plan.features) ? plan.name : `${plan.name} ${plan.duration_days} jours`,
-      channels: isMobile ? 'ALL' : 'CREDIT_CARD', notifyUrl: `${config.appUrl}/api/webhooks/${provider.name === 'stripe' ? 'stripe' : 'cinetpay'}`,
+      channels: isMobile ? 'ALL' : 'CREDIT_CARD', notifyUrl: `${config.appUrl}/api/webhooks/${provider.name === 'mock' ? 'cinetpay' : provider.name}`,
       returnUrl: `${config.appUrl}/payment/return?ref=${ref}`, customer,
     });
     await db.run(`UPDATE payments SET payment_url=$2, provider_token=$3 WHERE id=$1`, [id, r.paymentUrl, r.token ?? null]);
@@ -193,17 +193,19 @@ export async function settlePayment(db: Db, ref: string, v: VerifyResult): Promi
       await t.run(`INSERT INTO subscriptions (id,user_id,plan_code,payment_id,starts_at,ends_at,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
         [uid(), p.user_id, p.plan_code, p.id, start, addDays(plan.duration_days, Date.parse(start)), nowIso()]);
     }
+    // Paystack verse l'argent directement au propriétaire : l'entrée est soldée aussitôt, aucun virement n'est à lancer.
+    if (p.provider === 'paystack') await postLedger(t, { currency: p.currency, kind: 'direct_payout', amount: -p.amount, paymentId: p.id, note: 'versé par Paystack, frais déduits par Paystack' });
     const pid = uid();
-    await t.run(`INSERT INTO payouts (id,payment_id,currency,amount,status,attempts,next_attempt_at,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,0,$6,$6,$6)`,
+    if (p.provider !== 'paystack') await t.run(`INSERT INTO payouts (id,payment_id,currency,amount,status,attempts,next_attempt_at,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,0,$6,$6,$6)`,
       [pid, p.id, p.currency, p.amount, reasons.length ? 'held' : 'pending', nowIso()]);
-    if (reasons.length) await t.run(`INSERT INTO fraud_reports (id,user_id,source,reason,created_at) VALUES ($1,$2,'auto',$3,$4)`, [uid(), p.user_id ?? '', `Paiement ${p.provider_ref} retenu : ${reasons.join(', ')}`, nowIso()]);
+    if (reasons.length) await t.run(`INSERT INTO fraud_reports (id,user_id,source,reason,created_at) VALUES ($1,$2,'auto',$3,$4)`, [uid(), p.user_id ?? '', `Paiement ${p.provider_ref} ${p.provider === 'paystack' ? 'à vérifier' : 'retenu'} : ${reasons.join(', ')}`, nowIso()]);
     return true;
   });
   if (!won) return 'already_processed';
 
   if (reasons.length) await logEvent(db, 'payment_flagged', 'medium', { userId: p.user_id, detail: { ref, reasons } });
   if (user) await notifyEmail(db, user.email, 'Paiement confirmé — Velyra AI', `Votre paiement de ${p.amount} ${p.currency} (${plan?.name ?? p.plan_code}) est confirmé. Référence : ${p.provider_ref}.\n${packN ? `${packN} jetons ont été ajoutés à votre solde (sans date d'expiration).` : 'Votre accès est activé.'}`);
-  await notifyOwner(db, `Paiement reçu : ${p.amount} ${p.currency}`, `Référence ${p.provider_ref} — offre ${p.plan_code}${reasons.length ? `\nATTENTION : transfert retenu (${reasons.join(', ')})` : ''}`);
+  await notifyOwner(db, `Paiement reçu : ${p.amount} ${p.currency}`, `Référence ${p.provider_ref} — offre ${p.plan_code}${reasons.length ? `\nATTENTION : paiement ${p.provider === 'paystack' ? 'à vérifier' : 'retenu'} (${reasons.join(', ')})` : ''}`);
   return 'activated';
 }
 
@@ -217,7 +219,7 @@ export async function processNotification(db: Db, provider: PaymentProvider, ref
 }
 
 /** Résout l'agrégateur d'un paiement d'après la colonne `provider` enregistrée à la création. */
-export type ProviderMap = Partial<Record<'cinetpay' | 'stripe' | 'mock', PaymentProvider>>;
+export type ProviderMap = Partial<Record<PaymentProvider['name'], PaymentProvider>>;
 export async function processNotificationAuto(db: Db, providers: ProviderMap, ref: string): Promise<SettleOutcome> {
   const p = await db.get<{ provider: string }>(`SELECT provider FROM payments WHERE provider_ref=$1`, [ref]);
   if (!p) return 'unknown';

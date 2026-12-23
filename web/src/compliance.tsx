@@ -73,7 +73,7 @@ export function ComplianceCenter({ tab: path }: { tab: string }) {
           <h3>Prestataires qui reçoivent des données</h3>
           <ul>
             <li><b>OpenAI</b> (et, si configurés, Anthropic ou Mistral) : vos messages et le contexte nécessaire, pour produire les réponses de l'assistant.</li>
-            <li><b>CinetPay</b> et <b>Stripe</b> : données de paiement (montant, référence, email).</li>
+            <li><b>Paystack</b>, <b>CinetPay</b> ou <b>Stripe</b>, selon le moyen de paiement : données de paiement (montant, référence, email).</li>
             <li><b>Resend</b> (email) et <b>Twilio</b> (SMS) : pour vous envoyer les codes et notifications.</li>
             <li><b>Google</b> et <b>Apple</b> : uniquement si vous choisissez ces modes de connexion.</li>
             <li><b>TikTok, YouTube (Google), Facebook, Instagram, WhatsApp (Meta)</b> : uniquement si vous connectez ces comptes (offre Réseaux). Jetons de connexion chiffrés, déconnexion possible à tout moment.</li>
@@ -130,6 +130,7 @@ export function ComplianceCenter({ tab: path }: { tab: string }) {
             <ul>
               <li><b>Fournisseurs IA</b> — OpenAI, et si une clé est configurée : Anthropic, Mistral. Reçoivent le contenu nécessaire à la génération des réponses.</li>
               <li><b>CinetPay</b> — paiements et retraits Mobile Money (Afrique de l'Ouest/Centrale).</li>
+              <li><b>Paystack</b> — Wave, Orange Money et MTN en Côte d'Ivoire, cartes bancaires (si une clé est configurée).</li>
               <li><b>Stripe</b> — cartes, Apple Pay, Google Pay, prélèvement SEPA (si une clé est configurée).</li>
             </ul></div>
           <div className="card"><h3>Actifs seulement si configurés</h3>

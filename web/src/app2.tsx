@@ -157,7 +157,7 @@ export function Pricing({ me, cfg, reload }: { me: Me; cfg: any; reload: () => v
           {debit ? <Alert>Ce moyen de paiement n'accepte pas {d.currency}. Vous serez débité de {fmtMoney(debit, moyen.currency)}.</Alert> : null}
           {!me.user.emailVerified && <Alert kind="warn">Confirmez votre adresse email avant de payer.</Alert>}<Err error={a.error} />
           <button className="btn primary grand" disabled={!plan || !method || (needsBilling && CHAMPS.some(([k]) => !bill[k]?.trim())) || a.busy || !me.user.emailVerified} onClick={pay}>{a.busy ? 'Redirection…' : choisie?.price && method ? `Payer ${debit ? fmtMoney(debit, moyen.currency) : prix(choisie)}` : 'Payer'}</button>
-          <p className="muted">Vous serez redirigé vers la page sécurisée de CinetPay ou de Stripe. L'offre s'active quand le paiement est confirmé. Un prélèvement SEPA peut prendre quelques jours.</p></section></>)}
+          <p className="muted">Vous serez redirigé vers la page sécurisée de notre service de paiement. L'offre s'active quand le paiement est confirmé.{methods.some((m) => m.id === 'sepa' && m.available) ? ' Un prélèvement SEPA peut prendre quelques jours.' : ''}</p></section></>)}
       <PaymentHistory />
     </div>
   );

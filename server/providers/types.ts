@@ -7,7 +7,7 @@ export interface InitParams {
 export interface VerifyResult { status: 'ACCEPTED' | 'REFUSED' | 'PENDING'; amount?: number; currency?: string; method?: string; raw: unknown }
 
 export interface PaymentProvider {
-  readonly name: 'cinetpay' | 'stripe' | 'mock';
+  readonly name: 'cinetpay' | 'paystack' | 'stripe' | 'mock';
   init(p: InitParams): Promise<{ paymentUrl: string; token?: string }>;
   verify(ref: string): Promise<VerifyResult>;
 }
@@ -17,7 +17,7 @@ export interface PayoutSendResult { ok: boolean; providerRef?: string; error?: s
 export interface PayoutCheckResult { state: 'confirmed' | 'pending' | 'failed'; detail?: string; raw?: unknown }
 
 export interface PayoutProvider {
-  readonly name: 'cinetpay' | 'mock';
+  readonly name: 'cinetpay' | 'mock' | 'none';
   send(r: PayoutRequest): Promise<PayoutSendResult>;
   check(ref: string): Promise<PayoutCheckResult>;
 }

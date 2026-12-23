@@ -95,6 +95,7 @@ export async function _confirmForTests(db: Db, payoutId: string) {
 
 export async function processPayouts(db: Db, provider: PayoutProvider): Promise<{ sent: number; failed: number; confirmed: number }> {
   const out = { sent: 0, failed: 0, confirmed: 0 };
+  if (provider.name === 'none') return out;
   const due = await db.query<any>(`SELECT * FROM payouts WHERE status IN ('pending','failed') AND (next_attempt_at IS NULL OR next_attempt_at <= $1) AND attempts < $2 ORDER BY created_at LIMIT 20`, [nowIso(), config.payoutMaxAttempts]);
   for (const p of due) {
     // Confirmation obligatoire par email avant toute exécution réelle du transfert.

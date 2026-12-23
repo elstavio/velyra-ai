@@ -33,6 +33,7 @@ import * as integrity from './services/integrity.js';
 import * as keys from './services/apikeys.js';
 import * as extract from './services/extract.js';
 import { cinetpayTokenValid } from './providers/cinetpay.js';
+import { paystackSignatureValid, paystackTest } from './providers/paystack.js';
 import { stripeSignatureValid } from './providers/stripe.js';
 import * as sysagents from './services/sysagents.js';
 import { MockPayments } from './providers/mock.js';
@@ -59,7 +60,7 @@ export function buildRouter(app: App): Router {
   });
   R.get('/api/config', 'none', () => ({
     app: 'Velyra AI', trialTasks: config.trialTasks, googleClientId: config.googleClientId || null, appleClientId: config.appleClientId || null, emailCodeLogin: true, stripe: !!app.stripe, flags: config.flags,
-    paymentProvider: app.payments.name, demoMode: app.payments.name === 'mock', aiProviders: providerIds(),
+    paymentProvider: app.payments.name, demoMode: app.payments.name === 'mock' || (app.payments.name === 'paystack' && paystackTest()), aiProviders: providerIds(),
     countries: countryList(),
   }));
   R.get('/api/mentions', 'none', () => mentions.lire(db));
@@ -145,6 +146,20 @@ export function buildRouter(app: App): Router {
     }
     const ref = String(r.body?.data?.object?.client_reference_id ?? r.body?.data?.object?.metadata?.ref ?? '');
     if (ref) await pay.processNotificationAuto(db, providersOf(app), ref);
+    return { received: true };
+  });
+  // Paystack : signature du corps brut, puis relecture serveur-à-serveur de la transaction, seule à décider.
+  R.post('/api/webhooks/paystack', 'none', async (r) => {
+    const rl = hit(`webhook:${r.ip}`, 120, 60_000);
+    if (!rl.allowed) throw new HttpError(429, 'rate_limited', 'Trop de requêtes');
+    if (app.payments.name !== 'paystack') throw notFound();
+    const entete = (k: string) => String(r.headers[k] ?? '');
+    if (!paystackSignatureValid(String((r.body as any).__raw ?? ''), { actuel: entete('paystack-signature'), ancien: entete('x-paystack-signature') }, { webhook: config.paystack.webhookSecret, key: config.paystack.secretKey })) {
+      await sec.logEvent(db, 'webhook_signature_invalid', 'medium', { ip: r.ip, detail: { provider: 'paystack' } });
+      throw new HttpError(401, 'invalid_signature', 'Signature invalide');
+    }
+    const ref = String(r.body?.data?.reference ?? '');
+    if (r.body?.event === 'charge.success' && ref) await pay.processNotificationAuto(db, providersOf(app), ref);
     return { received: true };
   });
   R.post('/api/webhooks/cinetpay', 'none', notifyHandler);
@@ -404,7 +419,7 @@ export function buildRouter(app: App): Router {
     errors: await db.query(`SELECT id,message,route,created_at FROM error_log ORDER BY created_at DESC LIMIT 30`),
     backups: await ops.listBackups(db), uptimeSec: Math.round(process.uptime()), aiProviders: providerIds(),
     aiBudget: await aibudget.todayUsage(db),
-    payment: { provider: app.payments.name, payout: app.payouts.name },
+    payment: { provider: app.payments.name, payout: app.payouts.name, test: app.payments.name === 'paystack' && paystackTest() },
   }));
   R.post('/api/admin/system/backup', 'admin', async (r) => { const b = await ops.createBackup(db); await admin.audit(db, U(r).id, 'backup_created', b.id); return { id: b.id, bytes: b.bytes }; });
   R.get('/api/admin/system/backups/:name', 'admin', (r) => {

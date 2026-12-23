@@ -1,3 +1,5 @@
+import { PAYSTACK_STARTER_LIMIT } from '../providers/paystack.js';
+import { config } from '../config.js';
 import { CINETPAY_CURRENCIES } from '../data/regions.js';
 import { ratesInfo } from './rates.js';
 import type { Db } from '../db/index.js';
@@ -111,6 +113,7 @@ export async function listPayments(db: Db, status?: string, flagged?: boolean) {
 export async function walletOverview(db: Db) {
   return {
     balances: await balances(db),
+    paystack: config.paymentProvider === 'paystack' ? { encaisse: Number((await db.get<{ s: number }>(`SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE provider='paystack' AND status='succeeded'`))?.s ?? 0), plafond: PAYSTACK_STARTER_LIMIT } : null,
     ledger: await db.query<any>(`SELECT id,currency,kind,amount,balance_after,payment_id,payout_id,note,created_at FROM wallet_ledger ORDER BY created_at DESC LIMIT 100`),
     payouts: await db.query<any>(`SELECT id,payment_id,currency,amount,channel,status,attempts,next_attempt_at,last_error,created_at,updated_at FROM payouts ORDER BY created_at DESC LIMIT 100`),
   };

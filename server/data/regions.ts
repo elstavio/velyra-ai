@@ -14,14 +14,20 @@ const STRIPE_CURRENCIES = new Set(('USD EUR GBP CHF SEK NOK DKK PLN CZK RON HUF 
 /** Devises que le compte Stripe a refusées depuis le démarrage : le débit repasse en USD, et le visiteur le voit avant de payer. */
 export const refusStripe = new Set<string>();
 
+export const paystackOn = () => config.paymentProvider === 'paystack';
+/** Devises du prestataire principal : un compte Paystack ivoirien n'encaisse qu'en XOF. */
+const devises = () => (paystackOn() ? new Set(['XOF']) : CINETPAY_CURRENCIES);
+/** Adresse du client exigée par CinetPay pour une carte ; ni Stripe ni Paystack ne la demandent. */
+export const demandeAdresse = (c: Country, method: string, stripe = stripeOn()) => method === 'card' && !paystackOn() && !viaStripe(c, method, stripe);
+
 /** Prestataire qui encaisse, selon le pays et le moyen de paiement. */
 export const viaStripe = (c: Country, method: string, stripe = stripeOn()) =>
-  stripe && (STRIPE_ONLY_METHODS.includes(method) || (method === 'card' && (c.region === 'europe' || c.region === 'other' || !CINETPAY_CURRENCIES.has(c.currency))));
+  stripe && (STRIPE_ONLY_METHODS.includes(method) || (method === 'card' && (c.region === 'europe' || c.region === 'other' || !devises().has(c.currency))));
 /** Devise réellement débitée : la monnaie du pays si le prestataire l'accepte, sinon le dollar. */
 export function chargeCurrency(c: Country, method: string, stripe = stripeOn()): string {
   if (method === 'sepa') return 'EUR';
-  const ok = viaStripe(c, method, stripe) ? STRIPE_CURRENCIES.has(c.currency) && !refusStripe.has(c.currency) : CINETPAY_CURRENCIES.has(c.currency);
-  return ok ? c.currency : 'USD';
+  if (viaStripe(c, method, stripe)) return STRIPE_CURRENCIES.has(c.currency) && !refusStripe.has(c.currency) ? c.currency : 'USD';
+  return devises().has(c.currency) ? c.currency : paystackOn() ? 'XOF' : 'USD';
 }
 
 const mk = (region: Region, currency: string, entries: Record<string, string>) =>
@@ -140,7 +146,8 @@ export function methodsFor(region: Region, stripe = stripeOn()): MethodInfo[] {
 
 export const MOBILE_METHODS: Method[] = ['wave', 'mtn', 'orange', 'moov'];
 export const countryList = () => Object.entries(COUNTRIES).map(([code, c]) => ({ code, ...c })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-/** Moyens proposés dans un pays : un portefeuille mobile se débite en monnaie locale, donc seulement là où CinetPay l'accepte. */
-export const methodsIn = (c: Country): MethodInfo[] => methodsFor(c.region).filter((m) => !(MOBILE_METHODS as readonly string[]).includes(m.id) || CINETPAY_CURRENCIES.has(c.currency));
+/** Moyens proposés dans un pays : un portefeuille mobile se débite en monnaie locale, donc seulement là où CinetPay l'accepte.
+ * Avec Paystack : Wave, Orange et MTN en Côte d'Ivoire uniquement (pas Moov), la carte partout. */
+export const methodsIn = (c: Country): MethodInfo[] => methodsFor(c.region).filter((m) => paystackOn() ? (m.id === 'card' || m.available && (!(MOBILE_METHODS as readonly string[]).includes(m.id) || (c === COUNTRIES.CI && m.id !== 'moov'))) : !(MOBILE_METHODS as readonly string[]).includes(m.id) || CINETPAY_CURRENCIES.has(c.currency));
 
 export const PHONE_PREFIX: Record<string, string> = { CI: '225', SN: '221', ML: '223', BF: '226', NE: '227', TG: '228', BJ: '229', GW: '245', GN: '224', GH: '233', NG: '234', CM: '237', GA: '241', CG: '242', CD: '243', TD: '235', CF: '236' };

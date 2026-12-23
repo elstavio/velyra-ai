@@ -18,12 +18,13 @@ services:
       - { key: ENCRYPTION_KEY, sync: false }
       - { key: ADMIN_EMAIL, sync: false }
       - { key: ADMIN_INITIAL_PASSWORD, sync: false }
-      # Mode démonstration explicite tant qu'aucun identifiant CinetPay/Stripe réel n'est fourni :
-      # aucune somme réelle n'est déplacée (voir server/providers/mock.ts). À retirer dès que
-      # CINETPAY_APIKEY / CINETPAY_SITE_ID / CINETPAY_SECRET_KEY sont renseignés avec de vraies valeurs.
-      - { key: PAYMENT_PROVIDER, value: mock }
-      - { key: PAYOUT_PROVIDER, value: mock }
+      # auto : Paystack dès que PAYSTACK_SECRET_KEY est renseignée, sinon CinetPay si sa clé l'est, sinon démonstration
+      # (aucune somme réelle, voir server/providers/mock.ts). Rien d'autre à changer pour passer en réel.
+      - { key: PAYMENT_PROVIDER, value: auto }
+      - { key: PAYOUT_PROVIDER, value: auto }
       - { key: ALLOW_MOCK_PROVIDERS, value: "true" }
+      - { key: PAYSTACK_SECRET_KEY, sync: false }
+      - { key: PAYSTACK_WEBHOOK_SECRET, sync: false }
       - { key: CINETPAY_APIKEY, sync: false }
       - { key: CINETPAY_SITE_ID, sync: false }
       - { key: CINETPAY_SECRET_KEY, sync: false }
