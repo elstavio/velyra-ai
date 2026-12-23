@@ -1,6 +1,7 @@
 import { assertProductionConfig, config } from './config.js';
 import type { App } from './app.js';
-import { openDb } from './db/index.js';
+import { openDb, type Db } from './db/index.js';
+import { ouvrirAvecAttente } from './maintenance.js';
 import { migrate } from './db/schema.js';
 import { createHttpServer } from './server.js';
 import { startJobs } from './jobs.js';
@@ -13,8 +14,8 @@ import { StripePayments } from './providers/stripe.js';
 import { setBudgetGuard } from './services/llm.js';
 import { createDbBudgetGuard } from './services/aibudget.js';
 
-export async function createApp(): Promise<App> {
-  const db = await openDb();
+export async function createApp(ouverte?: Db): Promise<App> {
+  const db = ouverte ?? await openDb();
   await migrate(db);
   await seedPlans(db);
   await loadBlocks(db);
@@ -28,7 +29,7 @@ export async function createApp(): Promise<App> {
 async function main() {
   const problems = assertProductionConfig();
   if (problems.length) { console.error('Configuration de production invalide :\n - ' + problems.join('\n - ')); process.exit(1); }
-  const app = await createApp();
+  const app = await createApp(await ouvrirAvecAttente(openDb, config.port));
   const admin = await bootstrapAdmin(app.db);
   if (admin === 'created') console.log('Administrateur initial créé depuis l\'environnement. Retirez ADMIN_INITIAL_PASSWORD de la configuration.');
   if (admin === 'skipped') console.warn('Aucun administrateur : définissez ADMIN_EMAIL et ADMIN_INITIAL_PASSWORD (16 caractères min.) puis redémarrez.');

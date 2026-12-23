@@ -1,8 +1,5 @@
-databases:
-  - name: velyra-ai-db
-    region: frankfurt
-    plan: free
-
+# Base de données : à créer à part (Supabase ou Neon). La base gratuite de Render expire au bout de 30 jours et est supprimée
+# 14 jours plus tard (https://render.com/docs/free) : elle ne convient pas à un site en ligne.
 services:
   - type: web
     name: velyra-api
@@ -16,7 +13,8 @@ services:
       - { key: NODE_ENV, value: production }
       - { key: TRUST_PROXY_HOPS, value: "1" }
       - { key: APP_URL, value: https://velyra-api.onrender.com }
-      - { key: DATABASE_URL, fromDatabase: { name: velyra-ai-db, property: connectionString } }
+      # Valeur saisie dans Render › Environment : la synchronisation de ce fichier ne l'écrase jamais.
+      - { key: DATABASE_URL, sync: false }
       - { key: ENCRYPTION_KEY, sync: false }
       - { key: ADMIN_EMAIL, sync: false }
       - { key: ADMIN_INITIAL_PASSWORD, sync: false }

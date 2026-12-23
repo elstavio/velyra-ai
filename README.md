@@ -11,7 +11,7 @@ Construite à partir de votre cahier des charges (`Cahier_des_charges_revise.doc
 | Backend | Node 22 + TypeScript, **sans framework** (routeur HTTP maison), `node:sqlite` en dev/tests, PostgreSQL en production (paquet `pg`) |
 | Frontend | React 19, hash-routing, bundle esbuild, mobile d'abord, en français |
 | Dépendances d'exécution | une seule : `pg` |
-| Hébergement visé | Render (backend, gratuit) + Neon (PostgreSQL gratuit) + Netlify (frontend, facultatif — le backend sert déjà le frontend) |
+| Hébergement visé | Render (backend, gratuit) + Supabase ou Neon (PostgreSQL) + Netlify (frontend, facultatif — le backend sert déjà le frontend) |
 
 Écart avec le scaffold d'origine (NestJS/Next.js/Prisma/Redis/Qdrant/K8s/Terraform/mobile/desktop) : ces briques **ne sont pas** construites. Voir « Non réalisé ».
 
@@ -37,7 +37,7 @@ Chaque pays affiche sa monnaie (`server/data/regions.ts`). Le prix est celui fix
 
 ## Déploiement gratuit
 
-1. **PostgreSQL (Neon)** : créez un projet, copiez la chaîne de connexion dans `DATABASE_URL`. Le schéma est créé automatiquement au démarrage.
+1. **PostgreSQL (Supabase ou Neon)** : créez un projet, copiez la chaîne de connexion dans `DATABASE_URL` (Supabase : « Connect », puis « Session pooler »). N'utilisez pas la base gratuite de Render : elle expire après 30 jours. Si la base ne répond pas, le site affiche une page d'attente et réessaie toutes les 15 secondes. Le schéma est créé automatiquement au démarrage.
 2. **Clé de chiffrement** : `openssl rand -base64 32` → `ENCRYPTION_KEY`. Conservez-la précieusement : sans elle, les numéros de virement chiffrés sont illisibles.
 3. **Backend (Render)** : poussez le dossier sur GitHub, créez un *Web Service* (ou « Blueprint » avec `render.yaml`), renseignez les variables de `.env.example`. `APP_URL` = l'URL https de ce service.
 4. **CinetPay** : renseignez `CINETPAY_APIKEY`, `CINETPAY_SITE_ID`, `CINETPAY_SECRET_KEY`, `CINETPAY_TRANSFER_PASSWORD`. URL de notification à déclarer : `APP_URL/api/webhooks/cinetpay` ; retour : `APP_URL/payment/return`.
@@ -50,13 +50,13 @@ Chaque pays affiche sa monnaie (`server/data/regions.ts`). Le prix est celui fix
 7. Docker : `docker compose up --build` (mode démonstration local avec PostgreSQL).
 
 ### Limites des hébergements gratuits (à connaître)
-- Render gratuit met le service en veille après inactivité (premier appel lent) et son disque est éphémère : les sauvegardes logiques de l'admin doivent être **téléchargées régulièrement**. La base vit chez Neon, pas sur Render.
+- Render gratuit met le service en veille après inactivité (premier appel lent) et son disque est éphémère : les sauvegardes logiques de l'admin doivent être **téléchargées régulièrement**. La base vit chez Supabase ou Neon, pas sur Render.
 - Les **virements automatiques CinetPay** exigent, selon leur documentation, une confirmation par email ou une IP fixe autorisée chez CinetPay ; les IP du palier gratuit de Render sont dynamiques. Tant que ce n'est pas réglé, laissez les virements en pause (les encaissements restent dans le portefeuille admin).
 - Le limiteur de débit est en mémoire : valable pour **une seule instance**.
 
 ## Ce qui est testé / non testé
 
-**Testé (automatisé)** — 154 tests Node, tous passent (dont : module Social avec faux serveurs TikTok/Google/Meta/WhatsApp, connexion Apple avec faux jeton signé, code email, Stripe avec faux serveur et signature de webhook, requête OpenAI Responses avec faux serveur, 6 agents + superviseur) : hachage/chiffrement/TOTP (vecteurs RFC 6238), inscription et vérifications, essais gratuits (décrément atomique, remboursement en cas d'échec fournisseur), paiements (idempotence, montant/devise incohérents, anti-fraude), portefeuille, virements (reprises, jamais de double envoi automatique), connexion admin 2FA, blocage d'IP, chaîne d'intégrité du journal de sécurité, API publique, conversations/mémoire/documents/agents/workflows/marketplace, TikTok.
+**Testé (automatisé)** — 155 tests Node, tous passent (dont : module Social avec faux serveurs TikTok/Google/Meta/WhatsApp, connexion Apple avec faux jeton signé, code email, Stripe avec faux serveur et signature de webhook, requête OpenAI Responses avec faux serveur, 6 agents + superviseur) : hachage/chiffrement/TOTP (vecteurs RFC 6238), inscription et vérifications, essais gratuits (décrément atomique, remboursement en cas d'échec fournisseur), paiements (idempotence, montant/devise incohérents, anti-fraude), portefeuille, virements (reprises, jamais de double envoi automatique), connexion admin 2FA, blocage d'IP, chaîne d'intégrité du journal de sécurité, API publique, conversations/mémoire/documents/agents/workflows/marketplace, TikTok.
 **Testé (manuellement, navigateur Chromium, mode démonstration)** : parcours utilisateur complet jusqu'à l'abonnement et connexion/consoles admin, sans erreur JavaScript.
 **Testé (partiellement)** : compatibilité PostgreSQL 16 — les ~4 400 requêtes SQL générées par les tests ont été rejouées sur un vrai PostgreSQL 16 sans erreur, **mais pas via le pilote `pg`** du code applicatif.
 
