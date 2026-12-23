@@ -1,47 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, tokens } from './api';
 import { Alert, Field, go, msg, useAction, useAsync } from './ui';
-
-export function Landing({ cfg }: { cfg: any }) {
-  const plans = useAsync(() => api('/api/plans'));
-  return (
-    <div className="wrap fadein">
-      <section className="hero">
-        <div>
-          <h1>Votre assistant IA, vos documents et vos agents au même endroit.</h1>
-          <p className="lead">Velyra AI garde en mémoire ce que vous lui demandez de retenir, cherche dans vos documents, exécute des enchaînements de tâches et analyse vos statistiques TikTok. Payez par Mobile Money ou carte.</p>
-          <div className="row"><a className="btn primary" href="#/inscription">Essayer {cfg?.trialTasks ?? 5} tâches gratuites</a><a className="btn" href="#/connexion">Se connecter</a></div>
-          <p className="tiny" style={{ marginTop: 10 }}>Les essais gratuits demandent un email et un numéro de téléphone confirmés (un compte par numéro).</p>
-        </div>
-        <div className="card" aria-hidden="true">
-          <div className="convo">
-            <div className="bubble u">Rappelle-moi : je vends des pagnes à Abidjan, clientèle 25-40 ans.</div>
-            <div className="bubble a">C'est noté. Je m'en servirai dans vos prochaines conversations.</div>
-            <div className="bubble u">Écris 3 légendes TikTok pour ma nouvelle collection.</div>
-            <div className="bubble a">1. Nouvelle collection, nouveaux motifs. Lesquels vous attendent à Cocody ? …</div>
-          </div>
-        </div>
-      </section>
-      <section className="grid" style={{ paddingBottom: 24 }}>
-        {[
-          ['Conversations avec mémoire', 'Vous choisissez ce que l\'assistant retient (100 souvenirs maximum) et vous pouvez tout effacer.'],
-          ['Documents', 'Importez vos textes et retrouvez les passages utiles. La recherche est lexicale (mots-clés), pas sémantique.'],
-          ['Agents et workflows', 'Créez des assistants spécialisés et enchaînez jusqu\'à 8 étapes ; chaque étape compte comme une tâche.'],
-          ['Analyse TikTok', 'À partir des chiffres que vous saisissez ou importez en CSV. Aucune connexion à TikTok, aucune promesse de viralité.'],
-        ].map(([t, d]) => <div className="card" key={t}><h3>{t}</h3><p className="muted" style={{ margin: 0 }}>{d}</p></div>)}
-      </section>
-      <section style={{ paddingBottom: 40 }}>
-        <h2>Offres</h2>
-        {plans.data && <div className="grid">{(plans.data as any).plans.filter((p: any) => !(p.features ?? []).some((f: string) => f.startsWith('tokens:'))).map((p: any) => (
-          <div className="card" key={p.code}><h3>{p.name}</h3><p className="muted">{p.description}</p>
-            <p className="tiny">Durée : {p.durationDays} jours. Le prix s'affiche dans votre devise après inscription.</p></div>))}</div>}
-      </section>
-    </div>
-  );
-}
+import { Lisiere, metierChoisi } from './landing';
+import { Pagne, metierDe } from './pagne';
 
 function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="wrap" style={{ maxWidth: 440, paddingTop: 28 }}><div className="card"><h2>{title}</h2>{children}</div></div>;
+  const t = metierChoisi(); const m = metierDe(t); // le pagne choisi à l'accueil suit le visiteur jusqu'ici
+  return <div className="seuil"><Pagne m={m} texte={t || m.nom} /><div className="card"><h2>{title}</h2>{children}</div><Lisiere texte={t || m.nom} /></div>;
 }
 
 export function Login({ cfg, onAuth }: { cfg: any; onAuth: () => void }) {

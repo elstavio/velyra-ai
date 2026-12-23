@@ -150,7 +150,7 @@ export function sendRaw(res: ServerResponse, r: Raw, acceptEncoding?: string) {
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
-  '.map': 'application/json', '.txt': 'text/plain; charset=utf-8',
+  '.map': 'application/json', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
 };
 const TEXTY = new Set(['.html', '.js', '.css', '.json', '.svg', '.map', '.txt', '.webmanifest']);
 /** Sert le build du frontend ; retourne false si aucun fichier index n'existe. */

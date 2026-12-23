@@ -1,6 +1,7 @@
+@import './site.css';
 :root{
   /* Chrome de marque — constant, ne bascule jamais avec le thème (barre du haut, bouton principal en mode clair) */
-  --navy:#0c1626; --navy-ink:#fff;
+  --navy:#15133f; --navy-ink:#fff;
   /* Texte & surfaces — s'adaptent au thème */
   --ink:#0c1626; --ink-2:#51607a; --ink-3:#6c778a; /* contraste vérifié : 4.52:1 sur --surface (WCAG AA texte normal) */
   --bg:#f2f4f8; --surface:#fff; --surface-2:#eaeef4; --line:#dce3ec;
@@ -12,8 +13,8 @@
   --cat-2:#2f6fd6; --cat-3:#8454c9;
   --btn-primary-bg:var(--navy); --btn-primary-ink:#fff;
   --radius:12px; --radius-sm:8px; --shadow:none;
-  --font:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --font-display:"Space Grotesk","Inter",ui-sans-serif,system-ui,sans-serif;
+  --font:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-display:"Gabarito",ui-sans-serif,system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --ink:#e9eef6; --ink-2:#aab7cc; --ink-3:#74849f; /* 4.50:1 sur --surface */ --bg:#0a1220; --surface:#101c30; --surface-2:#152338; --line:#233251;
@@ -39,6 +40,7 @@ h1.h1-page{font-size:1.5rem}
 p{margin:0 0 .8em} a{color:var(--gold);text-underline-offset:2px} small,.muted{color:var(--ink-2)} .tiny{font-size:.82rem;color:var(--ink-3)}
 :focus-visible{outline:2.5px solid var(--gold-bright);outline-offset:2px;border-radius:6px}
 button,input,select,textarea{font:inherit;color:inherit}
+main:focus{outline:none}
 .wrap{max-width:1080px;margin:0 auto;padding:0 16px}
 .stack>*+*{margin-top:14px} .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .grow{flex:1 1 220px} .between{justify-content:space-between}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}

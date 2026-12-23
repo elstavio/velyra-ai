@@ -1,7 +1,8 @@
 import { Fragment, StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, tokens } from './api';
-import { Forgot, Landing, Legal, Login, Register } from './public';
+import { Forgot, Legal, Login, Register } from './public';
+import { EnTetePublic, Landing, PiedPublic } from './landing';
 import { ComplianceCenter, TransparencyBanner } from './compliance';
 import { Account as _A } from './app2';
 import { Agents, Chat, Dashboard, Documents, Memory, type Me } from './app1';
@@ -60,20 +61,30 @@ function activeAdminItem(path: string): [string, string, IconCmp] {
 // composant Modal existant (M1, non modifié) listant les 15 sections — une seule navigation visible à la
 // fois, compacte, et la nav interne .tabs.admin-top-tabs correspondante est masquée sous 860px (styles.css)
 // pour qu'aucune des deux ne fasse doublon. Desktop strictement inchangé (.tabbar reste masquée ≥860px).
+// Le site route sur location.hash : sans preventDefault, « #contenu » serait pris pour une page et ramènerait à l'accueil.
+const allerAuContenu = (e: React.MouseEvent) => { e.preventDefault(); document.getElementById('contenu')?.focus(); };
+
 function Shell({ path, children, onLogout, admin }: { path: string; children: React.ReactNode; onLogout?: () => void; admin?: boolean }) {
   const items = admin ? ADMIN_NAV : NAV;
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [path]);
   const active = admin ? activeAdminItem(path) : null;
+  // Site public (visiteur non connecté) : en-tête et pied de page propres, pleine largeur. L'accueil affiche lui-même
+  // le bandeau de transparence, sous l'ouverture. L'espace connecté et l'administration gardent leur chrome.
+  const accueil = !['/confidentialite', '/conditions'].includes(path) && !path.startsWith('/conformite');
+  if (!onLogout && !admin) return (<>
+    <a className="skip-link" href="#contenu" onClick={allerAuContenu}>Aller au contenu</a>
+    <EnTetePublic /><main className={`page${accueil ? ' pub' : ''}`} id="contenu" tabIndex={-1}>{!accueil && <TransparencyBanner />}{children}</main><PiedPublic />
+  </>);
   return (<>
     {/* M5 (audit post-M4) : classe dédiée .skip-link (styles.css) au lieu de .sr — .sr reste inchangée et
         continue de masquer les deux champs de fichier (app1.tsx, app2.tsx) sans jamais redevenir visible au
         focus, ce qui serait correct pour eux mais pas pour un lien d'évitement clavier. */}
-    <a className="skip-link" href="#contenu">Aller au contenu</a>
+    <a className="skip-link" href="#contenu" onClick={allerAuContenu}>Aller au contenu</a>
     <header className="top"><div className="wrap"><a className="brand" href={onLogout ? (admin ? '#/admin' : '#/app') : '#/'}><i aria-hidden="true" />Velyra AI{admin ? ' · admin' : ''}</a>
       {onLogout ? <>{!admin && <nav aria-label="Principal">{items.map(([p, l]) => <a key={p} href={`#${p}`} className={path === p ? 'on' : ''} aria-current={path === p ? 'page' : undefined}>{l}</a>)}</nav>}<span style={{ flex: 1 }} /></> : <span style={{ flex: 1 }} />}
       {onLogout ? (!admin && <button className="btn sm" onClick={onLogout}>Déconnexion</button>) : (!admin && <a className="btn sm" href="#/connexion">Connexion</a>)}</div></header>
-    <main className="page" id="contenu">{!admin && <TransparencyBanner />}{children}</main>
+    <main className="page" id="contenu" tabIndex={-1}>{!admin && <TransparencyBanner />}{children}</main>
     <footer className="wrap tiny" style={{ paddingBottom: onLogout ? 90 : 24 }}><a href="#/confidentialite">Confidentialité</a> · <a href="#/conditions">Conditions d'utilisation</a> · <a href="#/conformite">Centre de conformité</a></footer>
     {onLogout && (admin
       ? (() => { const ActiveIcon = active![2]; return <nav className="tabbar" aria-label="Navigation mobile"><button type="button" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><b aria-hidden="true"><ActiveIcon /></b>{active![1]}<span aria-hidden="true" className="chev"><IconChevronDown /></span></button></nav>; })()
