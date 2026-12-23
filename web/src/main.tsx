@@ -16,7 +16,7 @@ import { ErrorBoundary, Loading, Modal, go, useHash } from './ui';
 // ADMIN_ICON, chevron) par des composants React. Voir icons.tsx pour la convention commune (20×20,
 // currentColor, etc.) et le rapport d'audit M4 pour la correspondance ancienne icône -> nouvelle icône.
 import {
-  IconAccount, IconAgentsAI, IconChevronDown, IconControls, IconDot, IconFinances, IconFraud, IconInsights, IconMarketplace, IconNetwork,
+  IconAccount, IconAgentsAI, IconChevronDown, IconControls, IconDocs, IconDot, IconFinances, IconFraud, IconInsights, IconMarketplace, IconNetwork,
   IconOffers, IconOverview, IconPayments, IconSecurity, IconSystem, IconTokens, IconTrend, IconUsers, IconWallet, IconWorkflow, type IconCmp,
 } from './icons';
 
@@ -30,7 +30,7 @@ void _A;
 // de admin.tsx::TABS (source unique des libellés/clés) — aucun doublon.
 // M4 : glyphes Unicode remplacés par les composants SVG centralisés d'icons.tsx (voir rapport d'audit M4
 // pour la correspondance ancienne icône -> nouvelle icône).
-const ADMIN_ICON: Record<string, IconCmp> = { '': IconOverview, utilisateurs: IconUsers, paiements: IconPayments, portefeuille: IconWallet, fraude: IconFraud, securite: IconSecurity, controles: IconControls, agents: IconAgentsAI, finances: IconFinances, jetons: IconTokens, reseaux: IconNetwork, ia: IconInsights, marketplace: IconMarketplace, offres: IconOffers, systeme: IconSystem };
+const ADMIN_ICON: Record<string, IconCmp> = { '': IconOverview, utilisateurs: IconUsers, paiements: IconPayments, portefeuille: IconWallet, fraude: IconFraud, securite: IconSecurity, controles: IconControls, agents: IconAgentsAI, finances: IconFinances, jetons: IconTokens, reseaux: IconNetwork, ia: IconInsights, marketplace: IconMarketplace, offres: IconOffers, mentions: IconDocs, systeme: IconSystem };
 // M3 : table clé -> [href, libellé, icône], pour que le menu mobile groupé (Modal ci-dessous) retrouve
 // chaque entrée par clé dans l'ordre des groupes (ADMIN_GROUPS, admin.tsx) SANS changer ADMIN_NAV ni son
 // ordre d'origine (celui de TABS) — activeAdminItem juste en dessous continue de parcourir ADMIN_NAV

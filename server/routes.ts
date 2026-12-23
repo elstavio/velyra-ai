@@ -1,6 +1,7 @@
 import { PROGRAMMES, VERIFIE } from './data/monetisation.js';
 import { ENGAGEMENTS } from './data/algorithme.js';
 import * as viral from './services/viral.js';
+import * as mentions from './services/mentions.js';
 import { priceIn, ratesInfo } from './services/rates.js';
 import { config } from './config.js';
 import type { App } from './app.js';
@@ -61,6 +62,7 @@ export function buildRouter(app: App): Router {
     paymentProvider: app.payments.name, demoMode: app.payments.name === 'mock', aiProviders: providerIds(),
     countries: countryList(),
   }));
+  R.get('/api/mentions', 'none', () => mentions.lire(db));
   R.get('/api/plans', 'none', (r) => pay.listPlans(db, r.query.country ? String(r.query.country).toUpperCase() : null));
 
   R.post('/api/auth/register', 'none', async (r) => { const u = await auth.register(db, r, r.body); return { ok: true, email: u.email, needsExtraVerification: u.needsExtraVerification }; });
@@ -350,6 +352,7 @@ export function buildRouter(app: App): Router {
     return { ...d, ratesDate: date, plans: d.plans.map((p) => ({ ...p, converted: Object.keys(rates).map((k) => priceIn(p.prices, k)).filter((x) => x?.converted) })) };
   });
   R.put('/api/admin/plans/:code/price', 'admin', async (r) => { await admin.setPlanPrice(db, U(r).id, r.params.code, String(r.body.currency), Number(r.body.amount)); return { ok: true }; });
+  R.put('/api/admin/mentions', 'admin', (r) => mentions.enregistrer(db, U(r).id, r.body));
   R.get('/api/admin/reports/revenue', 'admin', async (r) => {
     const s = await admin.revenueSeries(db, Math.min(365, Number(r.query.days ?? 90) || 90));
     return r.query.format === 'csv' ? new Raw(200, admin.revenueCsv(s.daily), { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="revenus.csv"' }) : s;

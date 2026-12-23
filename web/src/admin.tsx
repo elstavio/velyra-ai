@@ -51,7 +51,7 @@ export function AdminLogin({ onAuth }: { onAuth: () => void }) {
 // M2 (Phase 4) : exporté pour que main.tsx puisse construire la navigation mobile (.tabbar)
 // de l'espace admin à partir de cette même liste (source unique des 15 sections), sans dupliquer
 // les libellés. Voir Shell({ admin }) dans main.tsx.
-export const TABS: [string, string][] = [['', 'Vue d\'ensemble'], ['utilisateurs', 'Utilisateurs'], ['paiements', 'Paiements'], ['portefeuille', 'Portefeuille'], ['fraude', 'Fraude'], ['securite', 'Sécurité'], ['controles', 'Contrôles'], ['agents', 'Agents IA'],['finances', 'Finances'], ['jetons', 'Jetons'], ['reseaux', 'Réseaux'], ['ia', 'Analyses IA'], ['marketplace', 'Marketplace'], ['offres', 'Offres et prix'], ['systeme', 'Système']];
+export const TABS: [string, string][] = [['', 'Vue d\'ensemble'], ['utilisateurs', 'Utilisateurs'], ['paiements', 'Paiements'], ['portefeuille', 'Portefeuille'], ['fraude', 'Fraude'], ['securite', 'Sécurité'], ['controles', 'Contrôles'], ['agents', 'Agents IA'],['finances', 'Finances'], ['jetons', 'Jetons'], ['reseaux', 'Réseaux'], ['ia', 'Analyses IA'], ['marketplace', 'Marketplace'], ['offres', 'Offres et prix'], ['mentions', 'Mentions légales'], ['systeme', 'Système']];
 // M3 : regroupement thématique des 15 sections ci-dessus, validé explicitement par l'administrateur après
 // l'audit M3 (5 groupes métier). Pure métadonnée de PRÉSENTATION : ne modifie ni les clés/routes
 // ("/admin/<clé>"), ni TABS, ni ADMIN_NAV/activeAdminItem (main.tsx, inchangés), ni le nombre de sections
@@ -62,7 +62,7 @@ export const ADMIN_GROUPS: [string, string[]][] = [
   ['Utilisateurs & sécurité', ['utilisateurs', 'fraude', 'securite']],
   ['Finance & paiements', ['paiements', 'portefeuille', 'finances', 'jetons']],
   ['Produit & écosystème', ['agents', 'reseaux', 'marketplace']],
-  ['Configuration', ['controles', 'offres', 'systeme']],
+  ['Configuration', ['controles', 'offres', 'mentions', 'systeme']],
 ];
 const TAB_LABEL: Record<string, string> = Object.fromEntries(TABS);
 export function AdminConsole({ tab, onLogout }: { tab: string; onLogout: () => void }) {
@@ -90,7 +90,7 @@ export function AdminConsole({ tab, onLogout }: { tab: string; onLogout: () => v
         ))}
       </nav>
       {section === '' && <Overview />}{section === 'utilisateurs' && <Users />}{section === 'paiements' && <Payments />}{section === 'portefeuille' && <Wallet />}{section === 'fraude' && <Fraud />}
-      {section === 'securite' && <Security tab={tab} />}{section === 'controles' && <Controls />}{section === 'finances' && <Finance />}{section === 'jetons' && <TokensAdmin />}{section === 'reseaux' && <SocialAdmin />}{section === 'agents' && <Agents />}{section === 'ia' && <Insights />}{section === 'marketplace' && <Moderation />}{section === 'offres' && <Plans />}{section === 'systeme' && <System />}
+      {section === 'securite' && <Security tab={tab} />}{section === 'controles' && <Controls />}{section === 'finances' && <Finance />}{section === 'jetons' && <TokensAdmin />}{section === 'reseaux' && <SocialAdmin />}{section === 'agents' && <Agents />}{section === 'ia' && <Insights />}{section === 'marketplace' && <Moderation />}{section === 'offres' && <Plans />}{section === 'mentions' && <MentionsLegales />}{section === 'systeme' && <System />}
     </div>
   );
 }
@@ -279,6 +279,17 @@ function Plans() {
       <form className="row" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const k = String(f.get('devise')); const v = pl.converted.find((x: any) => x.currency === k); a.run(async () => { await api(`/api/admin/plans/${pl.code}/price`, { method: 'PUT', body: { currency: k, amount: Number(f.get('montant') || v?.amount) }, admin: true }); p.reload(); }, 'Prix enregistré.'); e.currentTarget.reset(); }}>
         <select name="devise" aria-label={`Autre monnaie pour ${pl.name}`} className="grow">{pl.converted.map((x: any) => <option key={x.currency} value={x.currency}>{x.currency} : {x.amount.toLocaleString('fr-FR')} (converti)</option>)}</select><input name="montant" type="number" min={1} className="grow" aria-label="Votre prix" placeholder="Votre prix" /><button className="btn sm">Fixer ce prix</button></form></div>)}
     {a.ok && <Alert kind="ok">{a.ok}</Alert>}</div>);
+}
+
+function MentionsLegales() {
+  const d = useAsync(() => api('/api/mentions', A)); const a = useAction(); const [f, setF] = useState<any>(null); const x: any = d.data; const v = f ?? x?.mentions;
+  if (d.error) return <Err error={d.error} />; if (!v) return <Loading />;
+  const champ = (k: string, label: string, hint: string, type = 'text') => <Field label={label} hint={hint}><input type={type} value={v[k]} onChange={(e) => setF({ ...v, [k]: e.target.value })} /></Field>;
+  return (<div className="stack"><Alert kind="warn">Tout ce que vous écrivez ici est affiché à tous sur la page « Mentions légales ». L'article 5 de la loi ivoirienne n° 2013-546 demande vos nom et prénoms, votre adresse complète, votre email et votre téléphone.</Alert>
+    {x.manque.length > 0 && <p>Il manque : <b>{x.manque.join(', ')}</b>.</p>}
+    <form className="card" style={{ maxWidth: 680 }} onSubmit={(e) => { e.preventDefault(); a.run(async () => { await api('/api/admin/mentions', { method: 'PUT', body: v, admin: true }); setF(null); d.reload(); }, 'Enregistré. La page publique est à jour.'); }}>
+      {champ('nom', 'Nom et prénoms', "Comme sur votre pièce d'identité.")}{champ('adresse', 'Adresse complète', 'Quartier, ville, pays.')}{champ('email', 'Email de contact', 'Vos clients vous écriront ici.', 'email')}{champ('telephone', 'Téléphone', "Avec l'indicatif, par exemple +225 01 02 03 04 05.", 'tel')}{champ('immatriculation', "Numéro d'immatriculation (RCCM)", "Laissez vide tant que vous n'en avez pas.")}
+      <Err error={a.error} />{a.ok && <Alert kind="ok">{a.ok}</Alert>}<div className="row"><button className="btn primary" disabled={a.busy}>Enregistrer</button><a href="#/conformite/mentions">Voir la page publique</a></div></form></div>);
 }
 
 function Secrets() {

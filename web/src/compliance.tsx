@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, rovingTabsKeyDown } from './ui';
+import { api } from './api';
+import { Alert, Err, Loading, rovingTabsKeyDown, useAsync } from './ui';
 
 /* ------------------------------------------------------------------------------------------------
  * Centre de conformité, de transparence et de protection des utilisateurs.
@@ -26,6 +27,16 @@ function Provisoire({ children }: { children: React.ReactNode }) {
   return <Alert kind="warn">{children}</Alert>;
 }
 
+/** Informations saisies par l'administrateur ; ce qui manque est dit, jamais inventé. */
+function Mentions() {
+  const d = useAsync(() => api('/api/mentions')); const x: any = d.data; if (d.error) return <Err error={d.error} />; if (!x) return <Loading />; const m = x.mentions;
+  return (<>
+    {x.manque.length > 0 && <Provisoire>À compléter avant l'ouverture au public : {x.manque.join(', ')}.</Provisoire>}
+    <div className="card"><h3>Éditeur et directeur de la publication</h3><p className="muted">{m.nom || 'À compléter'}{m.adresse && <><br />{m.adresse}</>}</p><p className="muted">{m.immatriculation ? `Immatriculation : ${m.immatriculation}` : "Aucun numéro d'immatriculation n'est déclaré à ce jour."}</p></div>
+    <div className="card"><h3>Contact</h3><p className="muted">{m.email ? <a href={`mailto:${m.email}`}>{m.email}</a> : 'Email à compléter'}<br />{m.telephone ? <a href={`tel:${m.telephone.replace(/[^+\d]/g, '')}`}>{m.telephone}</a> : 'Téléphone à compléter'}</p></div>
+    <div className="card"><h3>Hébergement</h3><p className="muted">Render Services, Inc.<br />525 Brannan Street, Suite 300, San Francisco, CA 94107, États-Unis<br /><a href="https://render.com" rel="noreferrer">render.com</a></p></div></>);
+}
+
 export function ComplianceCenter({ tab: path }: { tab: string }) {
   // I4 : la section active vient de l'URL ("#/conformite/<clé>"), pas d'un état local — le lien direct et
   // le rechargement de page sont ainsi corrects par construction. Repli sur "mentions" (la première section)
@@ -47,11 +58,7 @@ export function ComplianceCenter({ tab: path }: { tab: string }) {
       {tab === 'mentions' && (
         <div className="stack">
           <h2>Mentions légales</h2>
-          <Provisoire>Section à compléter par l'éditeur avant toute ouverture au public : raison sociale ou statut (ex. entreprise individuelle), numéro d'enregistrement s'il existe, adresse du siège, nom de l'hébergeur une fois le déploiement choisi. Rien de tout cela n'est inventé ici.</Provisoire>
-          <div className="card"><h3>Éditeur</h3><p className="muted">Konan Franck — Abidjan, Côte d'Ivoire. Statut juridique et numéro d'enregistrement : [à compléter par l'éditeur].</p></div>
-          <div className="card"><h3>Directeur de la publication</h3><p className="muted">Konan Franck.</p></div>
-          <div className="card"><h3>Hébergement</h3><p className="muted">[à compléter une fois l'hébergement de production choisi et connecté — nom, adresse de l'hébergeur].</p></div>
-          <div className="card"><h3>Contact</h3><p className="muted">[adresse email de contact à publier ici — distincte de l'adresse technique interne].</p></div>
+          <Mentions />
         </div>
       )}
 
