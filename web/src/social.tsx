@@ -11,7 +11,10 @@ export function Creer({ reload }: { reload: () => void }) {
 }
 export function Publier({ reload }: { reload: () => void }) {
   const pl = useAsync(() => api('/api/social/platforms')); const ac = useAsync(() => api('/api/social/accounts')); if (pl.loading || ac.loading) return <Loading />;
-  if (!(pl.data as any)?.entitled) return (<div className="stack fadein comptes etroit"><h1 className="h1-page">Publier</h1><p>Velyra rédige des brouillons pour vos comptes. Chacun part seulement après vos deux accords, pour ce texte précis.</p><p>Cette partie est incluse dans l'offre Social. L'analyse de vos comptes reste gratuite.</p><div className="row"><a className="btn primary" href="#/offres">Voir l'offre et son prix</a><a className="btn" href="#/app/creer">Écrire un contenu</a></div></div>);
+  if (!(pl.data as any)?.entitled) return (<div className="stack fadein comptes">
+    <section className="bandeau phare"><div><h1>Rien ne part sans vous.</h1><p>Velyra écrit le brouillon. Vous le relisez, vous donnez deux accords, et ce texte précis est publié sur votre compte.</p><a className="btn primary" href="#/offres">Voir l'offre et son prix</a></div>
+      <figure className="brouillon" aria-label="Exemple de brouillon"><figcaption>Exemple de brouillon</figcaption><p>La semelle se décolle ? Ne la jette pas. Regarde comment je la répare à l'atelier.</p><ol><li>Le texte me convient</li><li>Je publie sur ce compte</li></ol></figure></section>
+    <div className="offre-s"><div><h2>Écrire reste possible dès maintenant</h2><p>Publier depuis Velyra demande l'offre Social. Vous pouvez déjà préparer une vidéo ou un texte, puis le copier dans votre application.</p></div><div className="row"><a className="btn primary" href="#/app/viral">Préparer une vidéo</a><a className="btn" href="#/app/creer">Écrire un texte</a></div></div></div>);
   return <Drafts accounts={((ac.data as any)?.accounts ?? []).filter((x: any) => !x.manual)} reload={reload} />;
 }
 

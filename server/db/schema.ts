@@ -292,6 +292,18 @@ export async function migrate(db: Db): Promise<void> {
   await addColumn(db, 'social_accounts', 'ai_use', 'INTEGER');
   await addColumn(db, 'social_accounts', 'declared', 'TEXT');
   await addColumn(db, 'oauth_states', 'ai_use', 'INTEGER');
+  await fermerAccesPublic(db);
+}
+
+/**
+ * Supabase publie les tables du schéma « public » par son API. La sécurité par ligne, sans aucune règle, ferme cet accès ;
+ * le serveur, propriétaire des tables, garde le sien. Sans effet sur SQLite ni sur les tables qui ne sont pas à nous.
+ */
+async function fermerAccesPublic(db: Db): Promise<void> {
+  if (db.dialect !== 'postgres') return;
+  const noms = statements.map((x) => /^\s*CREATE TABLE IF NOT EXISTS (\w+)/.exec(x)?.[1]).filter((x): x is string => !!x);
+  const ouvertes = await db.query<{ relname: string }>(`SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=current_schema() AND c.relkind='r' AND NOT c.relrowsecurity AND pg_get_userbyid(c.relowner)=current_user`);
+  for (const t of ouvertes) if (noms.includes(t.relname)) await db.run(`ALTER TABLE ${t.relname} ENABLE ROW LEVEL SECURITY`);
 }
 
 /** Tables exportées par la sauvegarde logique (ordre de restauration). */

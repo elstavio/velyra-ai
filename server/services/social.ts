@@ -284,7 +284,7 @@ export async function createContent(db: Db, user: UserRow, b: any) {
   const e = await getEntitlements(db, user);
   const { usedAccounts, data } = b?.useConnected === false ? { usedAccounts: [], data: '' } : await donneesComptes(db, user, e.socialAccess, platform);
   const message = `Profil : ${profile}. Plateforme : ${platform === 'general' ? 'toutes' : P.LABELS[platform as Platform]}. Pays : ${user.country ?? 'non précisé'}.\nSujet / produit : ${topic}${audience ? `\nPublic visé : ${audience}` : ''}${goal ? `\nObjectif : ${goal}` : ''}\nDemande : produis ${KINDS[kind]}.${data}`;
-  const { result, billing } = await ask(db, user, { message, agent: AGENT, kind: 'social_content' });
+  const { result, billing } = await ask(db, user, { message, agent: AGENT, kind: 'social_content', maxOutputTokens: 3000 });
   const id = uid();
   await db.run(`INSERT INTO social_content (id,user_id,platform,kind,title,output,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, user.id, platform, kind, topic.slice(0, 80), result.text.slice(0, 20000), nowIso()]);
   return { id, kind, platform, output: result.text, provider: result.provider, model: result.model, billing, usedConnectedAccounts: usedAccounts.length, notice: 'Contenu généré par IA : relisez-le avant de publier. Aucun résultat ni revenu n\'est garanti.' };

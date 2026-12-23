@@ -2,10 +2,10 @@ import { boot } from './helpers.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 
-let t: Awaited<ReturnType<typeof boot>>; let V: typeof import('../server/services/viral.js'); let L: typeof import('../server/services/llm.js'); let vus: string[] = [];
+let t: Awaited<ReturnType<typeof boot>>; let V: typeof import('../server/services/viral.js'); let L: typeof import('../server/services/llm.js'); let vus: string[] = []; let limites: any[] = []; let brut: string | null = null;
 const V3 = JSON.stringify({ versions: ['Tu perds tes clientes ?', 'Regarde cette semelle', 'L’erreur du lundi'].map((accroche) => ({ accroche, ecran: 'x', script: ['plan 1', 'plan 2'], legende: '#a', partage: 'une amie' })) });
 before(async () => { t = await boot(); V = await import('../server/services/viral.js'); L = await import('../server/services/llm.js');
-  L._setProvidersForTests([{ id: 'spy', configured: () => true, model: () => 's', call: async (m: any) => { vus.push(m.at(-1).content); return { text: 'Voici :\n```json\n' + V3 + '\n```', tokensIn: 1, tokensOut: 1 }; } } as any]); });
+  L._setProvidersForTests([{ id: 'spy', configured: () => true, model: () => 's', call: async (m: any, o: any) => { vus.push(m.at(-1).content); limites.push(o?.maxOutputTokens); return { text: brut ?? 'Voici :\n```json\n' + V3 + '\n```', tokensIn: 1, tokensOut: 1 }; } } as any]); });
 after(async () => { L._setProvidersForTests(null); await t.close(); });
 const ap = (u: any, m: string, p: string, body?: unknown) => t.call(m as any, p, { body, token: u.token, ip: u.ip });
 const posts = (v: number) => Array.from({ length: 6 }, (_, i) => ({ title: 'P' + i, views: v, likes: 5, comments: 0, shares: 0, at: '2026-12-0' + (i + 1) }));
@@ -40,4 +40,11 @@ test('offre Social : chiffres et essais passés guident l’IA, seulement si le 
   assert.equal((await ap(autre, 'POST', `/api/viral/${id}/resultat`, { resultat: 1 })).status, 404); assert.equal((await ap(autre, 'DELETE', `/api/viral/${id}`)).status, 404); assert.equal((await ap(autre, 'POST', '/api/viral', { accountId: c, topic: 'Vol' })).status, 404);
   assert.equal((await ap(u, 'POST', '/api/viral', { platform: 'whatsapp', topic: 'abc' })).status, 400);
   assert.equal((await ap(u, 'DELETE', `/api/viral/${id}`)).status, 200);
+});
+
+test('réponse coupée ou illisible : rien n’est enregistré ni décompté, et la longueur demandée suffit pour trois versions', async () => {
+  const u = await t.user(); limites = []; brut = V3.slice(0, 90); const reste = async () => (await ap(u, 'GET', '/api/me')).body.entitlements.trialsRemaining; const avant = await reste();
+  const x = await ap(u, 'POST', '/api/viral', { platform: 'tiktok', topic: 'Réparer une semelle' }); brut = null;
+  assert.equal(x.status, 502); assert.equal(x.body.error.code, 'ai_format'); assert.equal(await reste(), avant); assert.equal((await ap(u, 'GET', '/api/viral')).body.essais.length, 0); assert.ok(limites[0] >= 5000);
+  assert.equal((await ap(u, 'POST', '/api/viral', { platform: 'tiktok', topic: 'Réparer une semelle' })).status, 200);
 });

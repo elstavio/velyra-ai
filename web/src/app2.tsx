@@ -1,14 +1,13 @@
-import { Engagements } from './viral';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, download, tokens } from './api';
-import { Alert, Bars, Err, Field, Loading, StatusChip, Table, fmtDate, fmtMoney, fmtNum, go, rovingTabsKeyDown, useAction, useAsync } from './ui';
+import { Alert, Bars, Err, Field, Loading, StatusChip, Table, fmtDate, fmtMoney, fmtNum, go, rovingTabsKeyDown, useAction, useAsync, useConfirm } from './ui';
 import type { Me } from './app1';
 
 /* ------------------------------------------------------------------ Workflows */
 export function Workflows() {
   const w = useAsync(() => api('/api/workflows')); const ag = useAsync(() => api('/api/agents').catch(() => ({ agents: [] })));
   const [name, setName] = useState(''); const [steps, setSteps] = useState<any[]>([{ type: 'prompt', prompt: '' }]); const a = useAction();
-  const [run, setRun] = useState<{ id: string; input: string } | null>(null); const [result, setResult] = useState<any>(null); const r = useAction();
+  const [run, setRun] = useState<{ id: string; input: string } | null>(null); const [result, setResult] = useState<any>(null); const r = useAction(); const conf = useConfirm();
   const agents = (ag.data as any)?.agents ?? []; const list = (w.data as any)?.workflows ?? [];
   const upd = (i: number, p: any) => setSteps((s) => s.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
@@ -21,9 +20,10 @@ export function Workflows() {
           <Field label="Exécutée par"><select value={s.type === 'agent' ? s.agentId ?? '' : ''} onChange={(e) => upd(i, e.target.value ? { type: 'agent', agentId: e.target.value } : { type: 'prompt', agentId: undefined })}><option value="">Assistant par défaut</option>{agents.map((g: any) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>
           <Field label="Consigne"><textarea value={s.prompt} onChange={(e) => upd(i, { prompt: e.target.value })} required minLength={2} placeholder={i === 0 ? 'Résume ce texte : {{input}}' : 'Traduis en anglais : {{previous}}'} /></Field></div>))}
         <div className="row">{steps.length < 8 && <button type="button" className="btn" onClick={() => setSteps([...steps, { type: 'prompt', prompt: '' }])}>Ajouter une étape</button>}<button className="btn primary" disabled={a.busy}>Enregistrer</button></div><Err error={a.error} /></form>
+      {conf.node}
       {list.map((x: any) => (<div className="card" key={x.id}><div className="row between"><h3 style={{ margin: 0 }}>{x.name} <span className="tiny">({x.steps.length} étape{x.steps.length > 1 ? 's' : ''})</span></h3>
-        <div className="row"><button className="btn sm primary" onClick={() => { setRun({ id: x.id, input: '' }); setResult(null); }}>Lancer</button><button className="btn sm danger" onClick={async () => { await api(`/api/workflows/${x.id}`, { method: 'DELETE' }); w.reload(); }}>Supprimer</button></div></div>
-        {run?.id === x.id && (<form style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); r.run(async () => setResult(await api(`/api/workflows/${x.id}/run`, { body: { input: run.input } }))); }}>
+        <div className="row"><button className="btn sm primary" onClick={() => { setRun({ id: x.id, input: '' }); setResult(null); }}>Lancer</button><button className="btn sm danger" onClick={() => conf.ask({ title: `Supprimer « ${x.name} » ?`, message: 'Ses étapes seront effacées.', confirmLabel: 'Supprimer', danger: true, onConfirm: async () => { await api(`/api/workflows/${x.id}`, { method: 'DELETE' }); w.reload(); } })}>Supprimer</button></div></div>
+        {run && run.id === x.id && (<form style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); r.run(async () => setResult(await api(`/api/workflows/${x.id}/run`, { body: { input: run.input } }))); }}>
           <Field label="Texte de départ"><textarea value={run.input} onChange={(e) => setRun({ id: x.id, input: e.target.value })} required /></Field>
           <button className="btn primary" disabled={r.busy}>{r.busy ? 'En cours…' : `Lancer (${x.steps.length} tâche${x.steps.length > 1 ? 's' : ''})`}</button><Err error={r.error} />
           {result && <div className="card flat" style={{ marginTop: 10, whiteSpace: 'pre-wrap' }}><b>Résultat</b><p>{result.output}</p>{result.log?.some((l: any) => l.error) && <Alert kind="warn">Une étape a échoué : {result.log.find((l: any) => l.error)?.error}</Alert>}</div>}</form>)}</div>))}
@@ -76,6 +76,7 @@ export function TikTok({ me }: { me: Me }) {
 }
 const CSV_EXAMPLE = 'date;legende;vues;likes;commentaires;partages;format;duree_s\n2026-09-01 18:30;Ma nouvelle collection #mode #artisanat;12400;980;45;120;vidéo;24';
 function TikTokAccount({ id, me, onDelete }: { id: string; me: Me; onDelete: () => void }) {
+  const conf = useConfirm();
   const [csv, setCsv] = useState(''); const [fol, setFol] = useState(''); const [res, setRes] = useState<any>(null); const a = useAction(); const b = useAction(); const c = useAction(); const imp = useAction();
   const social = useAsync(() => api('/api/social/accounts').catch(() => ({ accounts: [] })));
   const connected = ((social.data as any)?.accounts ?? []).find((x: any) => x.platform === 'tiktok');
@@ -99,7 +100,7 @@ function TikTokAccount({ id, me, onDelete }: { id: string; me: Me; onDelete: () 
         <div className="grow"><h3>2. Relever vos abonnés</h3><input type="number" min={0} aria-label="Nombre d'abonnés" placeholder="Abonnés aujourd'hui" value={fol} onChange={(e) => setFol(e.target.value)} required /></div><button className="btn" disabled={b.busy}>Enregistrer</button>
         <div style={{ flexBasis: '100%' }}><Err error={b.error} />{b.ok && <Alert kind="ok">{b.ok}</Alert>}</div></form>
       <div className="card"><h3>3. Analyser</h3><div className="row"><button className="btn primary" disabled={c.busy} onClick={analyze}>{c.busy ? 'Analyse…' : 'Lancer l\'analyse (1 tâche)'}</button>
-        <button className="btn danger sm" onClick={async () => { if (confirm('Supprimer ce compte et toutes ses données ?')) { await api(`/api/tiktok/accounts/${id}`, { method: 'DELETE' }); onDelete(); } }}>Supprimer ce compte</button></div><Err error={c.error} /></div>
+        <button className="btn danger sm" onClick={() => conf.ask({ title: 'Supprimer ce compte ?', message: 'Ses vidéos, ses relevés et ses analyses seront effacés.', confirmLabel: 'Supprimer', danger: true, onConfirm: async () => { await api(`/api/tiktok/accounts/${id}`, { method: 'DELETE' }); onDelete(); } })}>Supprimer ce compte</button>{conf.node}</div><Err error={c.error} /></div>
       {res && (<div className="card stack"><h3>Résultats de base</h3>
         <div className="grid">{[['Vidéos', res.basic.posts], ['Vues moyennes', fmtNum(res.basic.avgViews)], ['Engagement', `${res.basic.engagementRatePct} %`], ['Rythme', `${res.basic.postsPerWeek} / sem.`]].map(([k, v]) => <div className="kpi card flat" key={String(k)}><span className="tiny">{k}</span><b>{v}</b></div>)}</div>
         {res.growth && <p>Abonnés : {fmtNum(res.growth.from.followers)} → {fmtNum(res.growth.to.followers)} ({res.growth.delta >= 0 ? '+' : ''}{fmtNum(res.growth.delta)}) entre le {res.growth.from.taken_on} et le {res.growth.to.taken_on}.</p>}
@@ -124,32 +125,37 @@ export function Pricing({ me, cfg, reload }: { me: Me; cfg: any; reload: () => v
   const isPack = (x: any) => (x.features ?? []).some((f: string) => f.startsWith('tokens:')); const packs = ((d?.plans ?? []) as any[]).filter(isPack).sort((a, b) => Number(a.features[0].slice(7)) - Number(b.features[0].slice(7)));
   const [bill, setBill] = useState<Record<string, string>>({}); const CHAMPS = [['firstName', 'Prénom', 'given-name'], ['lastName', 'Nom', 'family-name'], ['address', 'Adresse', 'street-address'], ['city', 'Ville', 'address-level2'], ['zip', 'Code postal', 'postal-code'], ['phone', 'Téléphone', 'tel']];
   const moyen = methods.find((m) => m.id === method); const needsBilling = !!moyen?.billing; const choisie = (d?.plans ?? []).find((x: any) => x.code === plan); const debit = moyen && moyen.currency !== d?.currency ? choisie?.charges?.[moyen.currency] : null;
+  const caisse = useRef<HTMLElement>(null); const offres = ((d?.plans ?? []) as any[]).filter((x) => !isPack(x)); const prix = (x: any) => (x.price ? fmtMoney(x.price.amount, x.price.currency) : 'Prix indisponible');
+  const prendre = (code: string) => { setPlan(code); caisse.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
+  const choisir = (x: any) => <button type="button" className="btn primary" disabled={!x.price} aria-pressed={plan === x.code} onClick={() => prendre(x.code)}>{plan === x.code ? 'Offre choisie' : 'Choisir'}</button>;
   const pay = () => a.run(async () => {
     if (country !== me.user.country) await api('/api/account/country', { body: { country } });
     const r = await api('/api/payments/checkout', { body: { planCode: plan, country, method, billing: needsBilling ? bill : undefined } }).catch((e: any) => { if (e?.code === 'currency_unsupported') p.reload(); throw e; });
     location.href = r.paymentUrl;
   });
   return (
-    <div className="stack fadein"><h1 className="h1-page">Offres</h1><p>L'analyse d'un compte est gratuite. <a href="#/app">Faites-la d'abord</a>, vous saurez si une offre vous est utile.</p>
+    <div className="stack fadein comptes offres">
+      {!country && <section className="bandeau"><h1>Choisissez votre pays, voyez votre prix.</h1></section>}
+      {country && d && offres.filter((x) => x.features.includes('social')).map((x) => (<section key={x.code} className="bandeau phare">
+        <div><h1>{x.name}</h1><p>{x.description}</p>
+          <p className="prix-g"><b>{prix(x)}</b><span>pour {x.durationDays} jours, sans renouvellement automatique</span></p>{choisir(x)}</div>
+        {eng.data && <div><h2>Ce que vous obtenez</h2><ul>{(eng.data as any).fourni.map((t: string) => <li key={t}>{t}</li>)}</ul><h2>Ce qui n'est pas garanti</h2><p>{(eng.data as any).nonGaranti.join('. ')}.</p></div>}</section>))}
+      <div className="deux pays-o"><Field label="Votre pays"><select value={country} onChange={(e) => { setCountry(e.target.value); setMethod(''); }}><option value="">Choisir…</option>{(cfg?.countries ?? []).map((c: any) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></Field>
+        <p>L'analyse d'un compte est gratuite. <a href="#/app">Faites-la d'abord</a>, vous saurez si une offre vous est utile.</p></div>
       {cfg?.demoMode && <Alert kind="warn">Mode démonstration : aucun vrai paiement n'est effectué.</Alert>}
-      <Field label="Votre pays"><select value={country} onChange={(e) => { setCountry(e.target.value); setMethod(''); }}><option value="">Choisir…</option>{(cfg?.countries ?? []).map((c: any) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></Field>
-      {!country && <p className="muted">Choisissez votre pays pour voir les prix et les moyens de paiement.</p>}
       {country && d && (<>
-        <div className="grid">{d.plans.filter((x: any) => !isPack(x)).sort((x: any, y: any) => Number(y.features.includes('social')) - Number(x.features.includes('social'))).map((x: any) => (<button key={x.code} type="button" className={`card pick ${plan === x.code ? 'sel' : ''}`} onClick={() => setPlan(x.code)} aria-pressed={plan === x.code}>
-          <h3>{x.name}</h3><p className="muted">{x.description}</p><div className="bignum sm">{x.price ? fmtMoney(x.price.amount, x.price.currency) : 'Prix indisponible'}</div><p className="tiny">pour {x.durationDays} jours, sans renouvellement automatique</p></button>))}</div>
-        <Engagements e={eng.data} />
-        <h3>Jetons <span className="tiny">(1 jeton = 1 tâche IA · sans date d'expiration · consommés après votre abonnement et vos essais gratuits)</span></h3>
-        <p className="tiny" style={{ marginTop: -6 }}>Solde actuel : <b>{fmtNum(me.entitlements.tokens ?? 0)}</b> jeton(s). Vous êtes prévenu par email quand il vous en reste 10 puis 0.</p>
-        <div className="grid">{packs.map((x: any) => { const n = Number(x.features[0].slice(7)); return (<button key={x.code} type="button" className={`card pick ${plan === x.code ? 'sel' : ''}`} onClick={() => setPlan(x.code)} aria-pressed={plan === x.code}>
-          <h3>{fmtNum(n)} jetons</h3><div className="bignum sm">{x.price ? fmtMoney(x.price.amount, x.price.currency) : 'Prix indisponible'}</div>{x.price && <p className="tiny" style={{ margin: 0 }}>{(x.price.amount / n).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} {x.price.currency} le jeton</p>}</button>); })}</div>
-        <h3>Moyen de paiement</h3>
-        <div role="radiogroup" aria-label="Moyen de paiement">{methods.map((m) => <div key={m.id} role="radio" aria-checked={method === m.id} aria-disabled={!m.available} tabIndex={m.available ? 0 : -1} className={`method ${method === m.id ? 'sel' : ''} ${m.available ? '' : 'off'}`} onClick={() => m.available && setMethod(m.id)} onKeyDown={(e) => { if (m.available && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setMethod(m.id); } }}>
-          <b>{m.label}</b>{!m.available && <span className="tiny">{m.note}</span>}</div>)}</div>
-        {needsBilling && <div className="card flat"><p className="tiny">Le paiement par carte demande ces informations à l'agrégateur.</p>{CHAMPS.map(([k, l, ac]) => <Field key={k} label={l}><input required autoComplete={ac} type={k === 'phone' ? 'tel' : 'text'} value={bill[k] ?? ''} onChange={(e) => setBill({ ...bill, [k]: e.target.value })} /></Field>)}</div>}
-        {debit ? <Alert>Ce moyen de paiement n'accepte pas {d.currency}. Vous serez débité de {fmtMoney(debit, moyen.currency)}.</Alert> : null}
-        {!me.user.emailVerified && <Alert kind="warn">Confirmez votre adresse email avant de payer.</Alert>}<Err error={a.error} />
-        <button className="btn primary" disabled={!plan || !method || (needsBilling && CHAMPS.some(([k]) => !bill[k]?.trim())) || a.busy || !me.user.emailVerified} onClick={pay}>{a.busy ? 'Redirection…' : 'Payer'}</button>
-        <p className="tiny">Vous serez redirigé vers la page de paiement sécurisée de notre prestataire (CinetPay ou Stripe). Le prélèvement SEPA peut prendre quelques jours à être confirmé. Votre offre est activée seulement après confirmation du paiement par le serveur.</p></>)}
+        <section><h2>Les autres offres</h2><ul className="autres">{offres.filter((x) => !x.features.includes('social')).map((x) => (<li key={x.code}><div><h3>{x.name}</h3><p>{x.description}</p></div><p className="prix-m"><b>{prix(x)}</b><span>{x.durationDays} jours</span></p>{choisir(x)}</li>))}</ul></section>
+        <section><h2>Des jetons, sans abonnement</h2><p className="muted">Un jeton paie une tâche d'IA et n'expire pas. Il sert après vos essais gratuits et votre abonnement. Votre solde : {fmtNum(me.entitlements.tokens ?? 0)}.</p>
+          <div className="packs" role="group" aria-label="Packs de jetons">{packs.map((x: any) => { const n = Number(x.features[0].slice(7)); return (<button key={x.code} type="button" onClick={() => prendre(x.code)} aria-pressed={plan === x.code}><span>{fmtNum(n)} jetons</span><b>{prix(x)}</b>{x.price && <small>{(x.price.amount / n).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} {x.price.currency} le jeton</small>}</button>); })}</div></section>
+        <section ref={caisse} className="caisse"><h2>Payer</h2>
+          {choisie ? <p className="recap"><span>{isPack(choisie) ? `${fmtNum(Number(choisie.features[0].slice(7)))} jetons` : choisie.name}</span><b>{prix(choisie)}</b></p> : <p>Choisissez d'abord une offre ou un pack de jetons.</p>}
+          <div className="moyens" role="radiogroup" aria-label="Moyen de paiement">{methods.map((m) => <div key={m.id} role="radio" aria-checked={method === m.id} aria-disabled={!m.available} tabIndex={m.available ? 0 : -1} className={`method ${method === m.id ? 'sel' : ''} ${m.available ? '' : 'off'}`} onClick={() => m.available && setMethod(m.id)} onKeyDown={(e) => { if (m.available && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setMethod(m.id); } }}>
+            <b>{m.label}</b>{!m.available && <span className="tiny">{m.note}</span>}</div>)}</div>
+          {needsBilling && <div className="card flat"><p className="tiny">Le paiement par carte demande ces informations à l'agrégateur.</p>{CHAMPS.map(([k, l, ac]) => <Field key={k} label={l}><input required autoComplete={ac} type={k === 'phone' ? 'tel' : 'text'} value={bill[k] ?? ''} onChange={(e) => setBill({ ...bill, [k]: e.target.value })} /></Field>)}</div>}
+          {debit ? <Alert>Ce moyen de paiement n'accepte pas {d.currency}. Vous serez débité de {fmtMoney(debit, moyen.currency)}.</Alert> : null}
+          {!me.user.emailVerified && <Alert kind="warn">Confirmez votre adresse email avant de payer.</Alert>}<Err error={a.error} />
+          <button className="btn primary grand" disabled={!plan || !method || (needsBilling && CHAMPS.some(([k]) => !bill[k]?.trim())) || a.busy || !me.user.emailVerified} onClick={pay}>{a.busy ? 'Redirection…' : choisie?.price && method ? `Payer ${debit ? fmtMoney(debit, moyen.currency) : prix(choisie)}` : 'Payer'}</button>
+          <p className="muted">Vous serez redirigé vers la page sécurisée de CinetPay ou de Stripe. L'offre s'active quand le paiement est confirmé. Un prélèvement SEPA peut prendre quelques jours.</p></section></>)}
       <PaymentHistory />
     </div>
   );
