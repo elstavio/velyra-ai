@@ -18,10 +18,10 @@ services:
       - { key: ENCRYPTION_KEY, sync: false }
       - { key: ADMIN_EMAIL, sync: false }
       - { key: ADMIN_INITIAL_PASSWORD, sync: false }
-      # auto : Paystack dès que PAYSTACK_SECRET_KEY est renseignée, sinon CinetPay si sa clé l'est, sinon démonstration
-      # (aucune somme réelle, voir server/providers/mock.ts). Rien d'autre à changer pour passer en réel.
-      - { key: PAYMENT_PROVIDER, value: auto }
-      - { key: PAYOUT_PROVIDER, value: auto }
+      # mock : démonstration, aucune somme réelle, même si une ancienne clé de paiement est encore enregistrée.
+      # Au lancement : renseigner PAYSTACK_SECRET_KEY, puis remettre « auto » sur ces deux lignes.
+      - { key: PAYMENT_PROVIDER, value: mock }
+      - { key: PAYOUT_PROVIDER, value: mock }
       - { key: ALLOW_MOCK_PROVIDERS, value: "true" }
       - { key: PAYSTACK_SECRET_KEY, sync: false }
       - { key: PAYSTACK_WEBHOOK_SECRET, sync: false }
