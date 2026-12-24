@@ -2,7 +2,8 @@ import type { Db } from '../db/index.js';
 import { config } from '../config.js';
 import { hit } from '../lib/ratelimit.js';
 import { HttpError, addDays, bad, conflict, forbidden, nowIso, parseJson, str, uid } from '../lib/util.js';
-import { COUNTRIES, MOBILE_METHODS, STRIPE_ONLY_METHODS, currencyOf, methodsFor, type Method } from '../data/regions.js';
+import { COUNTRIES, MOBILE_METHODS, chargeCurrency, demandeAdresse, methodsIn, refusStripe, viaStripe, type Method } from '../data/regions.js';
+import { priceIn } from './rates.js';
 import type { PaymentProvider, VerifyResult } from '../providers/types.js';
 import type { UserRow } from './auth.js';
 import { notifyEmail, notifyOwner } from './notify.js';
@@ -14,7 +15,7 @@ export const TOKEN_PACKS: { code: string; tokens: number; xof: number; eur: numb
   { code: 'tokens_100', tokens: 100, xof: 2500, eur: 4 }, { code: 'tokens_500', tokens: 500, xof: 8000, eur: 12 },
   { code: 'tokens_1000', tokens: 1000, xof: 12000, eur: 18 }, { code: 'tokens_5000', tokens: 5000, xof: 20000, eur: 30 },
 ];
-/** Paquets de jetons : XOF/XAF fixés par vous ; EUR = exemple ; CDF, GNF, USD à définir dans Admin › Offres et prix (je n'ai pas de taux fiable). */
+/** Paquets de jetons : XOF/XAF fixés par vous ; EUR = exemple ; les autres monnaies sont converties au taux du jour tant qu'elles ne sont pas fixées dans Admin › Offres et prix. */
 async function ensureTokenPacks(db: Db) {
   for (const k of TOKEN_PACKS) {
     if (await db.get(`SELECT code FROM plans WHERE code=$1`, [k.code])) continue;
@@ -24,14 +25,16 @@ async function ensureTokenPacks(db: Db) {
 }
 export const packTokens = (features: unknown): number => { const f = parseJson<string[]>(typeof features === 'string' ? features : JSON.stringify(features ?? []), []).find((x) => x.startsWith('tokens:')); return f ? Number(f.slice(7)) || 0 : 0; };
 
+const DESC_SOCIAL = "Le programme viral, bâti sur vos chiffres : trois versions de chaque vidéo, contrôle avant publication, mesure de chaque essai. Avec analyses à volonté, publication après vos deux accords, WhatsApp, jusqu'à 10 comptes et tout Velyra Pro. Ni la viralité ni la monétisation ne sont garanties.";
 export async function seedPlans(db: Db) {
   const have = await db.get(`SELECT code FROM plans LIMIT 1`);
   // Prix en euros (Stripe, Europe) : exemples, ajoutés s'ils n'existent pas encore sans écraser vos réglages.
   const ensureEur = async () => { for (const [code, amt] of [['pro', 8], ['tiktok_pro', 4], ['social_pro', 14]] as const) await db.run(`INSERT INTO plan_prices (plan_code,currency,amount) VALUES ($1,'EUR',$2) ON CONFLICT (plan_code,currency) DO NOTHING`, [code, amt]); };
   // Offre « Social » : ajoutée aux bases existantes sans écraser vos réglages (prix d'EXEMPLE, à ajuster dans Admin › Offres et prix).
   const ensureSocial = async () => {
+    await db.run(`UPDATE plans SET description=$1 WHERE code='social_pro' AND (description LIKE 'Tout Velyra Pro + connexion de vos comptes%' OR description LIKE 'Le diagnostic est gratuit. Cette offre sert à grandir%')`, [DESC_SOCIAL]);
     if (await db.get(`SELECT code FROM plans WHERE code='social_pro'`)) return;
-    await db.run(`INSERT INTO plans (code,name,description,duration_days,features,active) VALUES ('social_pro','Velyra Social','Tout Velyra Pro + connexion de vos comptes TikTok, YouTube, Facebook, Instagram et WhatsApp + agent Créateur de contenu alimenté par vos vrais chiffres (30 jours).',30,$1,1)`, [JSON.stringify(['platform', 'social'])]);
+    await db.run(`INSERT INTO plans (code,name,description,duration_days,features,active) VALUES ('social_pro','Velyra Social',$2,30,$1,1)`, [JSON.stringify(['platform', 'social']), DESC_SOCIAL]);
     for (const [cur, amt] of Object.entries({ XOF: 9000, XAF: 9000, CDF: 27000, GNF: 144000, USD: 15 })) await db.run(`INSERT INTO plan_prices (plan_code,currency,amount) VALUES ('social_pro',$1,$2)`, [cur, amt]);
   };
   await ensureTokenPacks(db);
@@ -51,16 +54,19 @@ export async function seedPlans(db: Db) {
 
 export async function listPlans(db: Db, country: string | null) {
   const c = country ? COUNTRIES[country] : undefined;
+  // Chaque moyen indique la devise débitée : elle diffère de la monnaie affichée quand aucun prestataire ne l'accepte.
+  const methods = c ? methodsIn(c).map((m) => ({ ...m, currency: chargeCurrency(c, m.id), billing: demandeAdresse(c, m.id) })) : [];
+  const charged = [...new Set(methods.filter((m) => m.available).map((m) => m.currency))];
   const plans = await db.query<any>(`SELECT * FROM plans WHERE active=1 ORDER BY code`);
   const out = [];
   for (const p of plans) {
     const prices = await db.query<{ currency: string; amount: number }>(`SELECT currency, amount FROM plan_prices WHERE plan_code=$1`, [p.code]);
     out.push({
       code: p.code, name: p.name, description: p.description, durationDays: p.duration_days, features: parseJson<string[]>(p.features, []),
-      price: c ? prices.find((x) => x.currency === currencyOf(c)) ?? null : null, prices,
+      price: c ? priceIn(prices, c.currency) : null, charges: Object.fromEntries(charged.map((k) => [k, priceIn(prices, k)?.amount ?? null])), prices,
     });
   }
-  return { country: country ?? null, region: c?.region ?? null, currency: c ? currencyOf(c) : null, methods: c ? methodsFor(c.region) : [], plans: out };
+  return { country: country ?? null, region: c?.region ?? null, currency: c?.currency ?? null, methods, plans: out };
 }
 
 const newRef = () => `VLY${Date.now().toString(36).toUpperCase()}${uid().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
@@ -78,21 +84,21 @@ export async function createCheckout(db: Db, primary: PaymentProvider, user: Use
   const c = COUNTRIES[country];
   if (!c) throw bad('invalid_country', 'Pays inconnu');
   const method = str(b.method, 'moyen de paiement', { max: 20 }) as Method;
-  const allowed = methodsFor(c.region).find((m) => m.id === method);
+  const allowed = methodsIn(c).find((m) => m.id === method);
   if (!allowed) throw bad('method_not_offered', 'Ce moyen de paiement n\'est pas proposé dans votre région');
   if (!allowed.available) throw bad('method_unavailable', allowed.note ?? 'Moyen de paiement indisponible');
 
-  // Choix de l'agrégateur : SEPA / Apple Pay / Google Pay → Stripe ; Europe et « autres pays » par carte → Stripe s'il est configuré ; sinon CinetPay (ou démonstration).
-  const provider = stripe && (STRIPE_ONLY_METHODS.includes(method) || (method === 'card' && (c.region === 'europe' || c.region === 'other'))) ? stripe : primary;
-  const currency = currencyOf(c);
+  // Choix de l'agrégateur : SEPA / Apple Pay / Google Pay → Stripe ; carte hors des monnaies de CinetPay → Stripe s'il est configuré ; sinon CinetPay (ou démonstration).
+  const provider = stripe && viaStripe(c, method, true) ? stripe : primary;
+  const currency = chargeCurrency(c, method, !!stripe);
   const plan = await db.get<{ code: string; name: string; duration_days: number; features: string }>(`SELECT code,name,duration_days,features FROM plans WHERE code=$1 AND active=1`, [String(b.planCode ?? '')]);
   if (!plan) throw bad('invalid_plan', 'Offre inconnue');
-  const price = await db.get<{ amount: number }>(`SELECT amount FROM plan_prices WHERE plan_code=$1 AND currency=$2`, [plan.code, currency]);
+  const price = priceIn(await db.query<{ currency: string; amount: number }>(`SELECT currency, amount FROM plan_prices WHERE plan_code=$1`, [plan.code]), currency);
   if (!price) throw bad('no_price', `Aucun prix défini en ${currency} pour cette offre`);
 
   const isMobile = MOBILE_METHODS.includes(method);
   let customer;
-  if (!isMobile && provider.name !== 'stripe') {
+  if (demandeAdresse(c, method, !!stripe)) {
     const bl = b.billing ?? {};
     customer = {
       name: str(bl.firstName, 'prénom', { max: 60 }), surname: str(bl.lastName, 'nom', { max: 60 }), email: user.email,
@@ -110,13 +116,17 @@ export async function createCheckout(db: Db, primary: PaymentProvider, user: Use
     const r = await provider.init({
       method, customerEmail: user.email, cancelUrl: `${config.appUrl}/#/offres`,
       ref, amount: price.amount, currency, description: packTokens(plan.features) ? plan.name : `${plan.name} ${plan.duration_days} jours`,
-      channels: isMobile ? 'ALL' : 'CREDIT_CARD', notifyUrl: `${config.appUrl}/api/webhooks/${provider.name === 'stripe' ? 'stripe' : 'cinetpay'}`,
+      channels: isMobile ? 'ALL' : 'CREDIT_CARD', notifyUrl: `${config.appUrl}/api/webhooks/${provider.name === 'mock' ? 'cinetpay' : provider.name}`,
       returnUrl: `${config.appUrl}/payment/return?ref=${ref}`, customer,
     });
     await db.run(`UPDATE payments SET payment_url=$2, provider_token=$3 WHERE id=$1`, [id, r.paymentUrl, r.token ?? null]);
     return { ref, paymentUrl: r.paymentUrl, amount: price.amount, currency, provider: provider.name };
   } catch (e: any) {
     await db.run(`UPDATE payments SET status='failed', updated_at=$2, raw=$3 WHERE id=$1`, [id, nowIso(), String(e?.message ?? e).slice(0, 500)]);
+    if (provider.name === 'stripe' && currency !== 'USD' && currency !== 'EUR' && /currency/i.test(String(e?.message))) {
+      refusStripe.add(currency);
+      throw new HttpError(409, 'currency_unsupported', `Le paiement en ${currency} n'est pas accepté pour le moment. Le montant en dollars est maintenant affiché : vérifiez-le, puis réessayez.`);
+    }
     throw new HttpError(502, 'provider_error', 'Le service de paiement est momentanément indisponible. Réessayez dans quelques minutes.');
   }
 }
@@ -183,17 +193,19 @@ export async function settlePayment(db: Db, ref: string, v: VerifyResult): Promi
       await t.run(`INSERT INTO subscriptions (id,user_id,plan_code,payment_id,starts_at,ends_at,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
         [uid(), p.user_id, p.plan_code, p.id, start, addDays(plan.duration_days, Date.parse(start)), nowIso()]);
     }
+    // Paystack verse l'argent directement au propriétaire : l'entrée est soldée aussitôt, aucun virement n'est à lancer.
+    if (p.provider === 'paystack') await postLedger(t, { currency: p.currency, kind: 'direct_payout', amount: -p.amount, paymentId: p.id, note: 'versé par Paystack, frais déduits par Paystack' });
     const pid = uid();
-    await t.run(`INSERT INTO payouts (id,payment_id,currency,amount,status,attempts,next_attempt_at,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,0,$6,$6,$6)`,
+    if (p.provider !== 'paystack') await t.run(`INSERT INTO payouts (id,payment_id,currency,amount,status,attempts,next_attempt_at,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,0,$6,$6,$6)`,
       [pid, p.id, p.currency, p.amount, reasons.length ? 'held' : 'pending', nowIso()]);
-    if (reasons.length) await t.run(`INSERT INTO fraud_reports (id,user_id,source,reason,created_at) VALUES ($1,$2,'auto',$3,$4)`, [uid(), p.user_id ?? '', `Paiement ${p.provider_ref} retenu : ${reasons.join(', ')}`, nowIso()]);
+    if (reasons.length) await t.run(`INSERT INTO fraud_reports (id,user_id,source,reason,created_at) VALUES ($1,$2,'auto',$3,$4)`, [uid(), p.user_id ?? '', `Paiement ${p.provider_ref} ${p.provider === 'paystack' ? 'à vérifier' : 'retenu'} : ${reasons.join(', ')}`, nowIso()]);
     return true;
   });
   if (!won) return 'already_processed';
 
   if (reasons.length) await logEvent(db, 'payment_flagged', 'medium', { userId: p.user_id, detail: { ref, reasons } });
   if (user) await notifyEmail(db, user.email, 'Paiement confirmé — Velyra AI', `Votre paiement de ${p.amount} ${p.currency} (${plan?.name ?? p.plan_code}) est confirmé. Référence : ${p.provider_ref}.\n${packN ? `${packN} jetons ont été ajoutés à votre solde (sans date d'expiration).` : 'Votre accès est activé.'}`);
-  await notifyOwner(db, `Paiement reçu : ${p.amount} ${p.currency}`, `Référence ${p.provider_ref} — offre ${p.plan_code}${reasons.length ? `\nATTENTION : transfert retenu (${reasons.join(', ')})` : ''}`);
+  await notifyOwner(db, `Paiement reçu : ${p.amount} ${p.currency}`, `Référence ${p.provider_ref} — offre ${p.plan_code}${reasons.length ? `\nATTENTION : paiement ${p.provider === 'paystack' ? 'à vérifier' : 'retenu'} (${reasons.join(', ')})` : ''}`);
   return 'activated';
 }
 
@@ -207,7 +219,7 @@ export async function processNotification(db: Db, provider: PaymentProvider, ref
 }
 
 /** Résout l'agrégateur d'un paiement d'après la colonne `provider` enregistrée à la création. */
-export type ProviderMap = Partial<Record<'cinetpay' | 'stripe' | 'mock', PaymentProvider>>;
+export type ProviderMap = Partial<Record<PaymentProvider['name'], PaymentProvider>>;
 export async function processNotificationAuto(db: Db, providers: ProviderMap, ref: string): Promise<SettleOutcome> {
   const p = await db.get<{ provider: string }>(`SELECT provider FROM payments WHERE provider_ref=$1`, [ref]);
   if (!p) return 'unknown';

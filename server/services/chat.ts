@@ -48,7 +48,9 @@ async function buildSystem(db: Db, userId: string, agent: AgentRow | null, query
   return parts.join('\n\n');
 }
 
-export interface AskOpts { message: string; agent?: AgentRow | null; provider?: string | null; useDocuments?: boolean; history?: ChatMsg[]; kind: string }
+export interface AskOpts { message: string; agent?: AgentRow | null; provider?: string | null; useDocuments?: boolean; history?: ChatMsg[]; kind: string;
+  /** Longueur maximale de la réponse, quand le réglage général est trop court pour ce format. */ maxOutputTokens?: number;
+  /** Lève une erreur si la réponse est inutilisable : la tâche est alors restituée à l'utilisateur. */ verifier?: (r: LlmResult) => void }
 
 /** Une question = une tâche (essai gratuit ou abonnement). L'essai est restitué si le fournisseur d'IA échoue. */
 export async function ask(db: Db, user: UserRow, o: AskOpts): Promise<{ result: LlmResult; billing: 'trial' | 'subscription' | 'tokens'; steps: Step[] }> {
@@ -56,7 +58,8 @@ export async function ask(db: Db, user: UserRow, o: AskOpts): Promise<{ result: 
   const { result, billing } = await withTask(db, user, o.kind, { agent: o.agent?.id ?? null, chars: o.message.length }, async () => {
     const system = await buildSystem(db, user.id, o.agent ?? null, o.message, !!o.useDocuments, steps);
     const t0 = Date.now();
-    const r = await llmChat([{ role: 'system', content: system }, ...(o.history ?? []), { role: 'user', content: o.message }], o.provider ?? o.agent?.provider ?? null);
+    const r = await llmChat([{ role: 'system', content: system }, ...(o.history ?? []), { role: 'user', content: o.message }], o.provider ?? o.agent?.provider ?? null, o.maxOutputTokens ? { maxOutputTokens: Math.max(o.maxOutputTokens, config.ai.maxOutputTokens) } : undefined);
+    o.verifier?.(r);
     steps.push({ label: `Rédaction de la réponse (${r.provider})`, ms: Date.now() - t0 });
     return r;
   });

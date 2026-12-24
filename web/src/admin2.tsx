@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, download } from './api';
-import { Alert, CountUp, Err, Field, Loading, StatusChip, Table, fmtDate, fmtMoney, fmtNum, useAction, useAsync, useConfirm } from './ui';
+import { Alert, CountUp, Err, Field, Loading, StatusChip, Table, fmtDate, fmtMoney, fmtNum, useAction, useAsync, useConfirm, nomPays, nomOffre, nomReseau } from './ui';
 
 const A = { admin: true };
 const SEV: Record<string, string> = { critical: 'bad', high: 'bad', medium: 'warn', low: 'good' };
@@ -13,7 +13,7 @@ export function Controls() {
     <div className="card"><div className="row between"><div><h3 style={{ margin: 0 }}>Contrôles automatiques</h3><p className="tiny" style={{ margin: 0 }}>{d.checks.length} contrôles SQL rejoués toutes les 30 minutes et après chaque mise à jour quotidienne. Les corrections sûres sont appliquées immédiatement ; les autres vous alertent aussitôt (SMS si critique).</p></div>
       <button className="btn primary" disabled={a.busy} onClick={() => a.run(async () => { await api('/api/admin/integrity/run', { method: 'POST', body: {}, ...A }); o.reload(); })}>{a.busy ? 'Contrôle…' : 'Tout contrôler maintenant'}</button></div><Err error={a.error} />
       {d.open.length === 0 ? <Alert kind="ok">Aucune anomalie ouverte.</Alert> : <Alert kind="err">{d.open.length} anomalie(s) ouverte(s) à traiter.</Alert>}</div>
-    <div className="card"><Table head={['Contrôle', 'Gravité', 'Correction auto', 'État']} rows={d.checks.map((c: any) => [c.label, <span key="s" className={`chip ${SEV[c.severity]}`}>{c.severity}</span>, c.autoFix ? 'oui (sûre)' : 'non : décision humaine', c.open ? <span key="o" className="chip bad" title={c.open.detail}>anomalie : {c.open.detail}</span> : <span key="o" className="chip good">OK</span>])} /></div>
+    <div className="card"><Table head={['Contrôle', 'Gravité', 'Correction auto', 'État']} rows={d.checks.map((c: any) => [c.label, <span key="s" className={`chip ${SEV[c.severity]}`}>{({ critical: 'critique', high: 'élevée', medium: 'moyenne', low: 'faible' } as Record<string, string>)[c.severity] ?? c.severity}</span>, c.autoFix ? 'oui (sûre)' : 'non : décision humaine', c.open ? <span key="o" className="chip bad" title={c.open.detail}>anomalie : {c.open.detail}</span> : <span key="o" className="chip good">OK</span>])} /></div>
     <div className="card"><h3>Corrigées automatiquement (récent)</h3><Table head={['Date', 'Contrôle', 'Anomalie', 'Correction']} rows={d.recentlyFixed.map((f: any) => [fmtDate(f.resolved_at), f.check_id, f.detail, f.fix_note])} empty="Aucune correction automatique récente." /></div>
   </div>);
 }
@@ -64,9 +64,9 @@ export function SocialAdmin() {
     <div className="card"><div className="row between"><div><h3 style={{ margin: 0 }}>Coupe-circuit de publication</h3><p className="tiny" style={{ margin: 0 }}>{d.killed ? 'La publication est SUSPENDUE pour tous les utilisateurs.' : 'La publication est active (toujours après double validation de l\'utilisateur).'}</p></div>
       <button className={`btn ${d.killed ? 'primary' : 'danger'}`} disabled={a.busy} onClick={toggleKill}>{d.killed ? 'Reprendre les publications' : 'Suspendre toutes les publications'}</button></div><Err error={a.error} /></div>
     {d.publishedWithoutApproval > 0 ? <Alert kind="err">{d.publishedWithoutApproval} publication(s) sans validation journalisée correspondante : à examiner immédiatement.</Alert> : <Alert kind="ok">Vérifié : chaque publication a sa double validation enregistrée pour le contenu exact publié.</Alert>}
-    <div className="card"><h3>Comptes connectés</h3><Table head={['Plateforme', 'État', 'Nombre']} rows={d.accounts.map((r: any) => [r.platform, <StatusChip key="s" s={r.status} />, r.n])} empty="Aucun compte connecté." /></div>
+    <div className="card"><h3>Comptes connectés</h3><Table head={['Plateforme', 'État', 'Nombre']} rows={d.accounts.map((r: any) => [nomReseau(r.platform), <StatusChip key="s" s={r.status} />, r.n])} empty="Aucun compte connecté." /></div>
     <div className="card"><h3>Publications</h3><p className="tiny">{d.byStatus.map((s: any) => `${s.status} : ${s.n}`).join(' · ') || 'Aucune.'}</p>
-      <Table head={['Date', 'Utilisateur', 'Plateforme', 'État', 'Auteur', 'Validations', 'Extrait', 'Erreur']} rows={d.posts.map((p: any) => [fmtDate(p.created_at), p.email, p.platform, <StatusChip key="s" s={p.status} />, p.created_by === 'agent' ? 'agent' : 'utilisateur', p.approvals, p.excerpt, p.error ?? ''])} empty="Aucune publication." />
+      <Table head={['Date', 'Utilisateur', 'Plateforme', 'État', 'Auteur', 'Validations', 'Extrait', 'Erreur']} rows={d.posts.map((p: any) => [fmtDate(p.created_at), p.email, nomReseau(p.platform), <StatusChip key="s" s={p.status} />, p.created_by === 'agent' ? 'agent' : 'utilisateur', p.approvals, p.excerpt, p.error ?? ''])} empty="Aucune publication." />
       <button className="btn" style={{ marginTop: 8 }} onClick={() => download('/api/admin/export/posts', 'publications.csv', true)}>Exporter (CSV)</button></div>
   </div>);
 }
@@ -95,9 +95,9 @@ export function UserSheet({ id, onClose }: { id: string; onClose: () => void }) 
   return (<div className="card" style={{ borderColor: 'var(--gold-bright)' }}>
     <div className="row between"><h3 style={{ margin: 0 }}>Fiche utilisateur</h3><button className="btn sm" onClick={onClose}>Fermer</button></div>
     {o.loading ? <Loading /> : !d ? <Err error={o.error} /> : (<div className="stack">
-      <p style={{ margin: 0 }}><b>{d.user.email}</b> · {d.user.country ?? '—'} · <StatusChip s={d.user.status} /> · email {d.user.email_verified ? 'confirmé' : 'non confirmé'} · téléphone {d.user.phone_verified ? 'confirmé' : 'non confirmé'} · essais utilisés {d.user.trials_used} · inscrit {fmtDate(d.user.created_at)} · {d.tasks} tâche(s) sur 30 j · <b>{fmtNum(d.tokens.balance)} jetons</b></p>
+      <p style={{ margin: 0 }}><b>{d.user.email}</b> · {nomPays(d.user.country)} · <StatusChip s={d.user.status} /> · email {d.user.email_verified ? 'confirmé' : 'non confirmé'} · téléphone {d.user.phone_verified ? 'confirmé' : 'non confirmé'} · essais utilisés {d.user.trials_used} · inscrit {fmtDate(d.user.created_at)} · {d.tasks} tâche(s) sur 30 j · <b>{fmtNum(d.tokens.balance)} jetons</b></p>
       <h4 style={{ margin: 0 }}>Abonnements</h4><Table head={['Offre', 'Début', 'Fin']} rows={d.subscriptions.map((s: any) => [s.plan_code, fmtDate(s.starts_at), fmtDate(s.ends_at)])} empty="Aucun." />
-      <h4 style={{ margin: 0 }}>Paiements</h4><Table head={['Date', 'Réf.', 'Offre', 'Montant', 'Moyen', 'État']} rows={d.payments.map((p: any) => [fmtDate(p.created_at), p.provider_ref, p.plan_code, fmtMoney(p.amount, p.currency), p.channel, <StatusChip key="s" s={p.status} />])} empty="Aucun." />
+      <h4 style={{ margin: 0 }}>Paiements</h4><Table head={['Date', 'Réf.', 'Offre', 'Montant', 'Moyen', 'État']} rows={d.payments.map((p: any) => [fmtDate(p.created_at), p.provider_ref, nomOffre(p.plan_code), fmtMoney(p.amount, p.currency), p.channel, <StatusChip key="s" s={p.status} />])} empty="Aucun." />
       <h4 style={{ margin: 0 }}>Jetons (20 derniers mouvements)</h4><Table head={['Date', 'Quantité', 'Solde après', 'Type', 'Note']} rows={d.tokens.history.map((h: any) => [fmtDate(h.created_at), h.delta, h.balance_after, h.reason, h.note ?? ''])} empty="Aucun." />
       <h4 style={{ margin: 0 }}>Réseaux connectés</h4><Table head={['Plateforme', 'Compte', 'État', 'Dernière synchro']} rows={d.social.map((s: any) => [s.platform, s.display_name, s.status, fmtDate(s.synced_at)])} empty="Aucun." />
       <h4 style={{ margin: 0 }}>Publications</h4><Table head={['Date', 'Plateforme', 'État', 'Auteur', 'Extrait']} rows={d.posts.map((p: any) => [fmtDate(p.created_at), p.platform, p.status, p.created_by, p.excerpt])} empty="Aucune." />

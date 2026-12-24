@@ -15,6 +15,7 @@ async function withPlan(code: string) {
   await t.db.run(`INSERT INTO subscriptions (id,user_id,plan_code,payment_id,starts_at,ends_at,created_at) VALUES ($1,$2,$3,$4,$5,$6,$5)`, [crypto.randomUUID(), u.id, code, crypto.randomUUID(), new Date(Date.now() - 1000).toISOString(), new Date(Date.now() + 86_400_000).toISOString()]);
   return u;
 }
+const OK = { accord: true, version: '2026-12-23', ia: true };
 const J = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status });
 const stateOf = (url: string) => new URL(url).searchParams.get('state')!;
 
@@ -41,20 +42,23 @@ test('offre Social : plan présent avec prix, fonctionnalités platform+social, 
   assert.equal(me.socialAccess, true); assert.equal(me.platformAccess, true);
 });
 
-test('sans offre Social : connexion refusée (402) ; plateforme non configurée : 503 ; WhatsApp exige l\'offre', async () => {
+test('connexion : accord obligatoire, gratuite sans offre, plateforme non configurée 503, WhatsApp réservé à l\'offre', async () => {
   setKeys();
   try {
     const free = await t.user();
-    const r = await post(free, '/api/social/tiktok/connect');
-    assert.equal(r.status, 402); assert.equal(r.body.error.code, 'social_required');
-    assert.equal((await post(free, '/api/social/whatsapp/connect', { phoneNumberId: '123456', token: 'x'.repeat(30) })).status, 402);
-    const pro = await withPlan('pro');
-    assert.equal((await post(pro, '/api/social/youtube/connect')).status, 402, "l'offre Pro seule ne suffit pas");
+    const sans = await post(free, '/api/social/tiktok/connect');
+    assert.equal(sans.status, 400); assert.equal(sans.body.error.code, 'consent_required');
+    assert.equal((await post(free, '/api/social/tiktok/connect', { ...OK, version: 'ancienne' })).body.error.code, 'consent_required');
+    assert.equal((await t.db.query(`SELECT id FROM social_consents WHERE user_id=$1`, [free.id])).length, 0);
+    assert.equal((await post(free, '/api/social/tiktok/connect', OK)).status, 200);
+    const c = await t.db.get<any>(`SELECT * FROM social_consents WHERE user_id=$1`, [free.id]);
+    assert.equal(c.platform, 'tiktok'); assert.equal(c.version, OK.version); assert.equal(c.ai_use, 1);
+    assert.equal((await post(free, '/api/social/whatsapp/connect', { ...OK, phoneNumberId: '123456', token: 'x'.repeat(30) })).status, 402);
     clearKeys();
     const soc = await withPlan('social_pro');
-    const nc = await post(soc, '/api/social/tiktok/connect');
+    const nc = await post(soc, '/api/social/tiktok/connect', OK);
     assert.equal(nc.status, 503); assert.equal(nc.body.error.code, 'not_configured');
-    assert.equal((await post(soc, '/api/social/inconnue/connect')).status, 404);
+    assert.equal((await post(soc, '/api/social/inconnue/connect', OK)).status, 404);
     const pl = await get(soc, '/api/social/platforms');
     assert.equal(pl.body.entitled, true); assert.equal(pl.body.platforms.find((x: any) => x.platform === 'tiktok').available, false);
   } finally { clearKeys(); }
@@ -77,7 +81,7 @@ test('TikTok : URL d\'autorisation, état à usage unique, échange du code, jet
   }) as any);
   try {
     const u = await withPlan('social_pro');
-    const c = await post(u, '/api/social/tiktok/connect'); assert.equal(c.status, 200);
+    const c = await post(u, '/api/social/tiktok/connect', OK); assert.equal(c.status, 200);
     const au = new URL(c.body.url);
     assert.equal(au.origin + au.pathname, 'https://www.tiktok.com/v2/auth/authorize/');
     assert.equal(au.searchParams.get('client_key'), 'tk_key'); assert.equal(au.searchParams.get('response_type'), 'code');
@@ -90,7 +94,7 @@ test('TikTok : URL d\'autorisation, état à usage unique, échange du code, jet
     const wrong = await t.call('GET', `/api/social/callback/youtube?code=abc&state=${state}`, { ip: u.ip });
     assert.match(wrong.headers.get('location')!, /error=etat_invalide/);
     // l'état a été consommé par la tentative sur la mauvaise plateforme : il faut en recréer un
-    const c2 = await post(u, '/api/social/tiktok/connect'); const state2 = stateOf(c2.body.url);
+    const c2 = await post(u, '/api/social/tiktok/connect', OK); const state2 = stateOf(c2.body.url);
     const ok = await t.call('GET', `/api/social/callback/tiktok?code=CODE123&state=${state2}`, { ip: u.ip });
     assert.match(ok.headers.get('location')!, /#\/app\/reseaux\?connected=tiktok&n=1/);
     const tokenCall = calls.find((x) => x.url.endsWith('/oauth/token/'))!;
@@ -127,18 +131,15 @@ test('TikTok : URL d\'autorisation, état à usage unique, échange du code, jet
   } finally { S._setFetcher(null); clearKeys(); }
 });
 
-test('état OAuth expiré, refus de l\'utilisateur, abonnement expiré entre-temps', async () => {
+test('état OAuth expiré, refus de l\'utilisateur', async () => {
   setKeys(); S._setFetcher((async () => { throw new Error('ne doit pas être appelé'); }) as any);
   try {
     const u = await withPlan('social_pro');
-    const a = stateOf((await post(u, '/api/social/youtube/connect')).body.url);
+    const a = stateOf((await post(u, '/api/social/youtube/connect', OK)).body.url);
     await t.db.run(`UPDATE oauth_states SET expires_at=$1`, [new Date(Date.now() - 1000).toISOString()]);
     assert.match((await t.call('GET', `/api/social/callback/youtube?code=x&state=${a}`, { ip: u.ip })).headers.get('location')!, /error=etat_invalide/);
-    const b = stateOf((await post(u, '/api/social/youtube/connect')).body.url);
+    const b = stateOf((await post(u, '/api/social/youtube/connect', OK)).body.url);
     assert.match((await t.call('GET', `/api/social/callback/youtube?error=access_denied&state=${b}`, { ip: u.ip })).headers.get('location')!, /error=refuse/);
-    const c = stateOf((await post(u, '/api/social/youtube/connect')).body.url);
-    await t.db.run(`UPDATE subscriptions SET ends_at=$2 WHERE user_id=$1`, [u.id, new Date(Date.now() - 1000).toISOString()]);
-    assert.match((await t.call('GET', `/api/social/callback/youtube?code=x&state=${c}`, { ip: u.ip })).headers.get('location')!, /error=offre/);
     assert.equal((await t.db.get<any>(`SELECT COUNT(*) AS n FROM social_accounts WHERE user_id=$1`, [u.id]))!.n, 0);
   } finally { S._setFetcher(null); clearKeys(); }
 });
@@ -160,7 +161,7 @@ test('YouTube, Facebook, Instagram : échanges de jetons conformes aux documenta
   }) as any);
   try {
     const u = await withPlan('social_pro');
-    const go = async (p: string) => { const c = await post(u, `/api/social/${p}/connect`); assert.equal(c.status, 200, JSON.stringify(c.body)); return { url: new URL(c.body.url), loc: (await t.call('GET', `/api/social/callback/${p}?code=C&state=${stateOf(c.body.url)}`, { ip: u.ip })).headers.get('location')! as string }; };
+    const go = async (p: string) => { const c = await post(u, `/api/social/${p}/connect`, OK); assert.equal(c.status, 200, JSON.stringify(c.body)); return { url: new URL(c.body.url), loc: (await t.call('GET', `/api/social/callback/${p}?code=C&state=${stateOf(c.body.url)}`, { ip: u.ip })).headers.get('location')! as string }; };
     const yt = await go('youtube');
     assert.equal(yt.url.origin + yt.url.pathname, 'https://accounts.google.com/o/oauth2/v2/auth'); assert.equal(yt.url.searchParams.get('access_type'), 'offline'); assert.equal(yt.url.searchParams.get('scope'), 'https://www.googleapis.com/auth/youtube.readonly');
     assert.match(yt.loc, /connected=youtube&n=1/);
@@ -173,7 +174,7 @@ test('YouTube, Facebook, Instagram : échanges de jetons conformes aux documenta
     const im = (await post(u, `/api/social/accounts/${iid}/sync`)).body.metrics; assert.equal(im.followers, 500); assert.equal(im.recent[0].likes, 10);
     // seul un compte Facebook sans Instagram : refus clair
     S._setFetcher((async (url: any) => { const s = String(url); if (s.includes('fb_exchange_token')) return J({ access_token: 'l', expires_in: 1 }); if (s.includes('/oauth/access_token')) return J({ access_token: 's' }); return J({ data: [{ id: 'P9', name: 'Sans IG', access_token: 'pt' }] }); }) as any);
-    const u2 = await withPlan('social_pro'); const c = await post(u2, '/api/social/instagram/connect');
+    const u2 = await withPlan('social_pro'); const c = await post(u2, '/api/social/instagram/connect', OK);
     const loc = (await t.call('GET', `/api/social/callback/instagram?code=C&state=${stateOf(c.body.url)}`, { ip: u2.ip })).headers.get('location')! as string;
     assert.match(loc, /error=echec/); assert.match(decodeURIComponent(loc), /Instagram professionnel/);
   } finally { S._setFetcher(null); clearKeys(); }
@@ -193,9 +194,9 @@ test('WhatsApp : vérification du numéro avec le jeton Meta, jeton chiffré, re
   const u = await withPlan('social_pro'); let seen: any;
   S._setFetcher((async (url: any, init: any) => { seen = { url: String(url), init }; return String(init?.headers?.authorization).includes('bon') ? J({ verified_name: 'Ma Boutique', display_phone_number: '+225 07 00 00 00 00' }) : J({ error: { message: 'Invalid OAuth access token', code: 190 } }, 401); }) as any);
   try {
-    assert.equal((await post(u, '/api/social/whatsapp/connect', { phoneNumberId: 'abc', token: 'bon'.repeat(10) })).status, 400);
-    const bad = await post(u, '/api/social/whatsapp/connect', { phoneNumberId: '1234567890', token: 'mauvais-jeton-xxxxxxxxxx' }); assert.equal(bad.status, 400); assert.equal(bad.body.error.code, 'whatsapp_rejected');
-    const ok = await post(u, '/api/social/whatsapp/connect', { phoneNumberId: '1234567890', token: 'bon-jeton-de-test-xxxxxxxxx' });
+    assert.equal((await post(u, '/api/social/whatsapp/connect', { ...OK, phoneNumberId: 'abc', token: 'bon'.repeat(10) })).status, 400);
+    const bad = await post(u, '/api/social/whatsapp/connect', { ...OK, phoneNumberId: '1234567890', token: 'mauvais-jeton-xxxxxxxxxx' }); assert.equal(bad.status, 400); assert.equal(bad.body.error.code, 'whatsapp_rejected');
+    const ok = await post(u, '/api/social/whatsapp/connect', { ...OK, phoneNumberId: '1234567890', token: 'bon-jeton-de-test-xxxxxxxxx' });
     assert.equal(ok.status, 200); assert.equal(ok.body.displayName, 'Ma Boutique');
     assert.match(seen.url, /^https:\/\/graph\.facebook\.com\/v26\.0\/1234567890\?fields=display_phone_number,verified_name$/);
     const row = await t.db.get<any>(`SELECT access_enc FROM social_accounts WHERE user_id=$1`, [u.id]); assert.ok(!row!.access_enc.includes('bon-jeton'));

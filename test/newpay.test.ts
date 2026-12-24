@@ -154,11 +154,28 @@ test('Stripe : parcours Europe complet (euro, SEPA, webhook signé → abonnemen
 test('sans Stripe : SEPA / Apple Pay / Google Pay indisponibles et refusés', async () => {
   const u = await t.user({ country: 'FR' });
   const plans = await t.call('GET', '/api/plans?country=FR', { ip: u.ip });
-  assert.equal(plans.body.currency, 'USD');
+  assert.equal(plans.body.currency, 'EUR'); // affiché en euros, débité en dollars par CinetPay : le moyen de paiement l'indique
+  assert.equal(plans.body.methods.find((m: any) => m.id === 'card').currency, 'USD');
   assert.equal(plans.body.methods.find((m: any) => m.id === 'sepa').available, false);
   const co = await t.call('POST', '/api/payments/checkout', { body: { planCode: 'pro', country: 'FR', method: 'apple_pay' }, token: u.token, ip: u.ip });
   assert.equal(co.status, 400); assert.equal(co.body.error.code, 'method_unavailable');
   assert.equal((await t.call('POST', '/api/webhooks/stripe', { body: {}, ip: t.newIp() })).status, 404);
+});
+
+test('Stripe : carte débitée dans la monnaie du pays, et retour au dollar visible si le compte la refuse', async () => {
+  const { config } = await import('../server/config.js'); const { StripePayments, toMinor } = await import('../server/providers/stripe.js'); const { refusStripe } = await import('../server/data/regions.js');
+  assert.deepEqual([toMinor(1200, 'KES'), toMinor(13000, 'RWF'), toMinor(500, 'UGX'), toMinor(1150, 'ISK')], [120000, 13000, 50000, 115000]);
+  config.stripe.secretKey = 'sk_test_x'; let envoye: URLSearchParams | undefined; let refuse = false;
+  t.app.stripe = new StripePayments(t.db, (async (_u: any, init: any) => { envoye = new URLSearchParams(String(init?.body)); return refuse ? new Response(JSON.stringify({ error: { message: 'Invalid currency: kes' } }), { status: 400 }) : new Response(JSON.stringify({ id: 'cs_k', url: 'https://checkout.stripe.test/cs_k' })); }) as any);
+  try {
+    const u = await t.user({ country: 'KE' }); const lire = async () => (await t.call('GET', '/api/plans?country=KE', { ip: u.ip })).body; const payer = () => t.call('POST', '/api/payments/checkout', { body: { planCode: 'pro', country: 'KE', method: 'card' }, token: u.token, ip: u.ip });
+    const d = await lire(); const prix = d.plans.find((p: any) => p.code === 'pro').price;
+    assert.equal(prix.currency, 'KES'); assert.equal(d.methods[0].currency, 'KES'); assert.equal(d.methods[0].billing, false);
+    const co = await payer(); assert.equal(co.body.amount, prix.amount); assert.equal(co.body.currency, 'KES');
+    assert.equal(envoye!.get('line_items[0][price_data][currency]'), 'kes'); assert.equal(envoye!.get('line_items[0][price_data][unit_amount]'), String(prix.amount * 100));
+    refuse = true; const non = await payer(); assert.equal(non.status, 409); assert.equal(non.body.error.code, 'currency_unsupported');
+    const apres = await lire(); assert.equal(apres.methods[0].currency, 'USD'); assert.equal(apres.plans.find((p: any) => p.code === 'pro').charges.USD, 9);
+  } finally { refusStripe.clear(); config.stripe.secretKey = ''; t.app.stripe = undefined; }
 });
 
 // ------------------------------------------------------------------ OpenAI (API Responses)

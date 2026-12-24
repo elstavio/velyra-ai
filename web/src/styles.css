@@ -1,33 +1,35 @@
+@import './site.css';
+@import './comptes.css';
 :root{
   /* Chrome de marque — constant, ne bascule jamais avec le thème (barre du haut, bouton principal en mode clair) */
-  --navy:#0c1626; --navy-ink:#fff;
+  --navy:#0b0d17; --navy-ink:#fff;
   /* Texte & surfaces — s'adaptent au thème */
   --ink:#0c1626; --ink-2:#51607a; --ink-3:#6c778a; /* contraste vérifié : 4.52:1 sur --surface (WCAG AA texte normal) */
   --bg:#f2f4f8; --surface:#fff; --surface-2:#eaeef4; --line:#dce3ec;
-  /* Accent signature — un or discret, réservé (jamais un bleu de formulaire générique) */
-  --gold:#8a5d12; --gold-bright:#c9860f; --gold-soft:#faf1de;
+  /* Accent signature : le bleu de la marque (les noms --gold* sont historiques) */
+  --gold:#2138ff; --gold-bright:#2138ff; --gold-soft:#e9ecff;
   --good:#157a5c; --bad:#b23a2e; --warn:#9c6b0a;
   /* Palette catégorielle des graphiques (répartitions) — distincte des couleurs de statut (good/bad/warn),
      jamais la marque (--navy) qui se confond avec les surfaces sombres en thème nuit. */
   --cat-2:#2f6fd6; --cat-3:#8454c9;
   --btn-primary-bg:var(--navy); --btn-primary-ink:#fff;
   --radius:12px; --radius-sm:8px; --shadow:none;
-  --font:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --font-display:"Space Grotesk","Inter",ui-sans-serif,system-ui,sans-serif;
+  --font:"Host Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-display:"Host Grotesk",ui-sans-serif,system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --ink:#e9eef6; --ink-2:#aab7cc; --ink-3:#74849f; /* 4.50:1 sur --surface */ --bg:#0a1220; --surface:#101c30; --surface-2:#152338; --line:#233251;
-  --gold:#e3a94a; --gold-bright:#f0bd62; --gold-soft:#20200f;
+  --gold:#a9b6ff; --gold-bright:#8e9fff; --gold-soft:#1a2350;
   --good:#3fd0a0; --bad:#ff8c82; --warn:#ffc35c;
   --cat-2:#6fa3ff; --cat-3:#b79aff;
-  --btn-primary-bg:var(--gold-bright); --btn-primary-ink:#1c1406;
+  --btn-primary-bg:var(--gold-bright); --btn-primary-ink:#0b0d17;
 }}
 :root[data-theme=dark]{
   --ink:#e9eef6; --ink-2:#aab7cc; --ink-3:#74849f; --bg:#0a1220; --surface:#101c30; --surface-2:#152338; --line:#233251;
-  --gold:#e3a94a; --gold-bright:#f0bd62; --gold-soft:#20200f;
+  --gold:#a9b6ff; --gold-bright:#8e9fff; --gold-soft:#1a2350;
   --good:#3fd0a0; --bad:#ff8c82; --warn:#ffc35c;
   --cat-2:#6fa3ff; --cat-3:#b79aff;
-  --btn-primary-bg:var(--gold-bright); --btn-primary-ink:#1c1406;
+  --btn-primary-bg:var(--gold-bright); --btn-primary-ink:#0b0d17;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -39,6 +41,7 @@ h1.h1-page{font-size:1.5rem}
 p{margin:0 0 .8em} a{color:var(--gold);text-underline-offset:2px} small,.muted{color:var(--ink-2)} .tiny{font-size:.82rem;color:var(--ink-3)}
 :focus-visible{outline:2.5px solid var(--gold-bright);outline-offset:2px;border-radius:6px}
 button,input,select,textarea{font:inherit;color:inherit}
+main:focus{outline:none}
 .wrap{max-width:1080px;margin:0 auto;padding:0 16px}
 .stack>*+*{margin-top:14px} .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .grow{flex:1 1 220px} .between{justify-content:space-between}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
@@ -54,7 +57,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .modal.wide{max-width:720px}
 label.f{display:block;font-weight:600;font-size:.92rem;margin-bottom:12px}
 label.f>span{display:block;margin-bottom:5px;color:var(--ink-2);font-weight:600}
-input[type=text],input[type=email],input[type=password],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);min-height:44px;transition:border-color .12s ease}
+input:not([type]),input[type=text],input[type=email],input[type=password],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);min-height:44px;transition:border-color .12s ease}
 textarea{min-height:96px;resize:vertical} input:focus,select:focus,textarea:focus{border-color:var(--gold-bright);outline:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:var(--radius-sm);border:1.5px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600;text-decoration:none;color:var(--ink);transition:border-color .12s ease,background-color .12s ease}
 .btn:hover{border-color:var(--ink-3)}
@@ -91,11 +94,11 @@ table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:t
 .top{position:sticky;top:0;z-index:20;background:var(--navy);color:var(--navy-ink);border-bottom:1px solid rgba(255,255,255,.06)}
 .top .wrap{display:flex;align-items:center;gap:14px;min-height:58px}
 .brand{font-family:var(--font-display);font-weight:650;letter-spacing:-.01em;color:#fff;text-decoration:none;font-size:1.18rem;display:flex;align-items:center;gap:9px;flex-shrink:0;white-space:nowrap}
-.brand i{width:24px;height:24px;border-radius:6px;background:var(--gold-bright);display:inline-block;clip-path:polygon(0 12%,24% 12%,50% 70%,76% 12%,100% 12%,62% 92%,38% 92%)}
+.brand i{width:24px;height:24px;border-radius:6px;background:#fff;display:inline-block;clip-path:polygon(0 12%,24% 12%,50% 70%,76% 12%,100% 12%,62% 92%,38% 92%)}
 .top nav{display:none;gap:2px;margin-left:16px;flex-wrap:wrap} .top nav a{color:rgba(255,255,255,.72);text-decoration:none;padding:9px 11px;font-weight:600;font-size:.91rem;border-bottom:2px solid transparent;margin-bottom:-1px} .top nav a:hover{color:#fff} .top nav a.on{color:#fff;border-bottom-color:var(--gold-bright)}
 .top .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.28)} .top .btn:hover{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.06)}
 .tabbar{position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);overflow-x:auto}
-.tabbar a,.tabbar button{flex:1 0 64px;text-align:center;padding:8px 4px;font-size:.72rem;font-weight:650;text-decoration:none;color:var(--ink-2)} .tabbar a.on{color:var(--gold)}
+.tabbar a,.tabbar button{flex:1 0 56px;text-align:center;padding:8px 4px;font-size:.72rem;font-weight:650;text-decoration:none;color:var(--ink-2)} .tabbar a.on{color:var(--gold)}
 /* M4 : le glyphe Unicode (ex. ▦) qu'un <b> centrait auparavant via font-size/line-height est remplacé par
    une icône SVG (web/src/icons.tsx) ; .tabbar a b / .tabbar button b devient un conteneur flex qui centre
    l'icône — même empilement visuel « icône au-dessus du libellé » qu'avant (hérité du display:block d'un
@@ -265,3 +268,19 @@ code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85re
 
 @media(prefers-reduced-motion:reduce){.action-card,.card,.btn{transition:none}}
 @media(prefers-reduced-motion:no-preference){.fadein{animation:fi .25s ease-out}@keyframes fi{from{opacity:0}to{opacity:1}}}
+
+/* Console admin sur grand écran : la même nav groupée passe en colonne à gauche, pour que les données commencent en haut. */
+@media(min-width:1080px){
+  .admin-console{max-width:1320px;display:grid;grid-template-columns:196px minmax(0,1fr);column-gap:36px;align-items:start}
+  .admin-console>*{grid-column:2;min-width:0}
+  .admin-console>.row:first-child{grid-column:1/-1;margin-bottom:18px}
+  .admin-console>.admin-top-tabs{grid-column:1;grid-row:2;position:sticky;top:84px;flex-direction:column;flex-wrap:nowrap;gap:1px;border-bottom:0;margin:0}
+  .admin-top-tabs .admin-nav-group{flex-basis:auto;padding-left:12px}
+  .admin-top-tabs a{padding:8px 12px;margin:0;border-bottom:0;border-radius:8px}
+  .admin-top-tabs a:hover{background:rgba(35,64,216,.07)}
+  .admin-top-tabs a.on{background:#2138ff;color:#fff}
+  .admin-console .bars i{background:#2138ff}
+}
+
+/* Cartes d’offre : contenu aligné en haut, quelle que soit la longueur du texte */
+.card.pick{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start}

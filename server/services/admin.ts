@@ -1,3 +1,7 @@
+import { PAYSTACK_STARTER_LIMIT } from '../providers/paystack.js';
+import { config } from '../config.js';
+import { CINETPAY_CURRENCIES } from '../data/regions.js';
+import { ratesInfo } from './rates.js';
 import type { Db } from '../db/index.js';
 import { nowIso, uid, HttpError, bad, parseJson, str } from '../lib/util.js';
 import { revokeAllSessions } from './auth.js';
@@ -109,6 +113,7 @@ export async function listPayments(db: Db, status?: string, flagged?: boolean) {
 export async function walletOverview(db: Db) {
   return {
     balances: await balances(db),
+    paystack: config.paymentProvider === 'paystack' ? { encaisse: Number((await db.get<{ s: number }>(`SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE provider='paystack' AND status='succeeded'`))?.s ?? 0), plafond: PAYSTACK_STARTER_LIMIT } : null,
     ledger: await db.query<any>(`SELECT id,currency,kind,amount,balance_after,payment_id,payout_id,note,created_at FROM wallet_ledger ORDER BY created_at DESC LIMIT 100`),
     payouts: await db.query<any>(`SELECT id,payment_id,currency,amount,channel,status,attempts,next_attempt_at,last_error,created_at,updated_at FROM payouts ORDER BY created_at DESC LIMIT 100`),
   };
@@ -117,7 +122,8 @@ export async function walletOverview(db: Db) {
 export async function setPlanPrice(db: Db, adminId: string, planCode: string, currency: string, amount: number) {
   if (!/^[A-Z]{3}$/.test(currency)) throw bad('invalid_currency', 'Devise invalide');
   if (!Number.isInteger(amount) || amount <= 0) throw bad('invalid_amount', 'Montant invalide');
-  if (currency !== 'USD' && currency !== 'EUR' && amount % 5 !== 0) throw bad('invalid_amount', 'Le montant doit être un multiple de 5 (exigence CinetPay hors USD)');
+  if (!ratesInfo().rates[currency]) throw bad('invalid_currency', 'Devise inconnue');
+  if (currency !== 'USD' && CINETPAY_CURRENCIES.has(currency) && amount % 5 !== 0) throw bad('invalid_amount', 'Le montant doit être un multiple de 5 (exigence CinetPay hors USD)');
   const plan = await db.get(`SELECT code FROM plans WHERE code=$1`, [planCode]);
   if (!plan) throw new HttpError(404, 'not_found', 'Offre inconnue');
   await db.run(`INSERT INTO plan_prices (plan_code,currency,amount) VALUES ($1,$2,$3) ON CONFLICT (plan_code,currency) DO UPDATE SET amount=excluded.amount`, [planCode, currency, amount]);

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, rovingTabsKeyDown } from './ui';
+import { api } from './api';
+import { Alert, Err, Loading, rovingTabsKeyDown, useAsync } from './ui';
 
 /* ------------------------------------------------------------------------------------------------
  * Centre de conformité, de transparence et de protection des utilisateurs.
@@ -26,6 +27,16 @@ function Provisoire({ children }: { children: React.ReactNode }) {
   return <Alert kind="warn">{children}</Alert>;
 }
 
+/** Informations saisies par l'administrateur ; ce qui manque est dit, jamais inventé. */
+function Mentions() {
+  const d = useAsync(() => api('/api/mentions')); const x: any = d.data; if (d.error) return <Err error={d.error} />; if (!x) return <Loading />; const m = x.mentions;
+  return (<>
+    {x.manque.length > 0 && <Provisoire>À compléter avant l'ouverture au public : {x.manque.join(', ')}.</Provisoire>}
+    <div className="card"><h3>Éditeur et directeur de la publication</h3><p className="muted">{m.nom || 'À compléter'}{m.adresse && <><br />{m.adresse}</>}</p><p className="muted">{m.immatriculation ? `Immatriculation : ${m.immatriculation}` : "Aucun numéro d'immatriculation n'est déclaré à ce jour."}</p></div>
+    <div className="card"><h3>Contact</h3><p className="muted">{m.email ? <a href={`mailto:${m.email}`}>{m.email}</a> : 'Email à compléter'}<br />{m.telephone ? <a href={`tel:${m.telephone.replace(/[^+\d]/g, '')}`}>{m.telephone}</a> : 'Téléphone à compléter'}</p></div>
+    <div className="card"><h3>Hébergement</h3><p className="muted">Render Services, Inc.<br />525 Brannan Street, Suite 300, San Francisco, CA 94107, États-Unis<br /><a href="https://render.com" rel="noreferrer">render.com</a></p></div></>);
+}
+
 export function ComplianceCenter({ tab: path }: { tab: string }) {
   // I4 : la section active vient de l'URL ("#/conformite/<clé>"), pas d'un état local — le lien direct et
   // le rechargement de page sont ainsi corrects par construction. Repli sur "mentions" (la première section)
@@ -47,11 +58,7 @@ export function ComplianceCenter({ tab: path }: { tab: string }) {
       {tab === 'mentions' && (
         <div className="stack">
           <h2>Mentions légales</h2>
-          <Provisoire>Section à compléter par l'éditeur avant toute ouverture au public : raison sociale ou statut (ex. entreprise individuelle), numéro d'enregistrement s'il existe, adresse du siège, nom de l'hébergeur une fois le déploiement choisi. Rien de tout cela n'est inventé ici.</Provisoire>
-          <div className="card"><h3>Éditeur</h3><p className="muted">Konan Franck — Abidjan, Côte d'Ivoire. Statut juridique et numéro d'enregistrement : [à compléter par l'éditeur].</p></div>
-          <div className="card"><h3>Directeur de la publication</h3><p className="muted">Konan Franck.</p></div>
-          <div className="card"><h3>Hébergement</h3><p className="muted">[à compléter une fois l'hébergement de production choisi et connecté — nom, adresse de l'hébergeur].</p></div>
-          <div className="card"><h3>Contact</h3><p className="muted">[adresse email de contact à publier ici — distincte de l'adresse technique interne].</p></div>
+          <Mentions />
         </div>
       )}
 
@@ -66,7 +73,7 @@ export function ComplianceCenter({ tab: path }: { tab: string }) {
           <h3>Prestataires qui reçoivent des données</h3>
           <ul>
             <li><b>OpenAI</b> (et, si configurés, Anthropic ou Mistral) : vos messages et le contexte nécessaire, pour produire les réponses de l'assistant.</li>
-            <li><b>CinetPay</b> et <b>Stripe</b> : données de paiement (montant, référence, email).</li>
+            <li><b>Paystack</b>, <b>CinetPay</b> ou <b>Stripe</b>, selon le moyen de paiement : données de paiement (montant, référence, email).</li>
             <li><b>Resend</b> (email) et <b>Twilio</b> (SMS) : pour vous envoyer les codes et notifications.</li>
             <li><b>Google</b> et <b>Apple</b> : uniquement si vous choisissez ces modes de connexion.</li>
             <li><b>TikTok, YouTube (Google), Facebook, Instagram, WhatsApp (Meta)</b> : uniquement si vous connectez ces comptes (offre Réseaux). Jetons de connexion chiffrés, déconnexion possible à tout moment.</li>
@@ -123,6 +130,7 @@ export function ComplianceCenter({ tab: path }: { tab: string }) {
             <ul>
               <li><b>Fournisseurs IA</b> — OpenAI, et si une clé est configurée : Anthropic, Mistral. Reçoivent le contenu nécessaire à la génération des réponses.</li>
               <li><b>CinetPay</b> — paiements et retraits Mobile Money (Afrique de l'Ouest/Centrale).</li>
+              <li><b>Paystack</b> — Wave, Orange Money et MTN en Côte d'Ivoire, cartes bancaires (si une clé est configurée).</li>
               <li><b>Stripe</b> — cartes, Apple Pay, Google Pay, prélèvement SEPA (si une clé est configurée).</li>
             </ul></div>
           <div className="card"><h3>Actifs seulement si configurés</h3>
@@ -142,7 +150,7 @@ export function ComplianceCenter({ tab: path }: { tab: string }) {
           <div className="card"><h3>Zéro piège</h3><p className="muted">Aucune case précochée, aucun bouton d'annulation caché : l'abonnement n'a pas de renouvellement automatique (donc rien à « annuler en vitesse »), et la suppression de compte est un vrai bouton dans Compte, pas un parcours caché derrière un support à contacter.</p></div>
           <div className="card"><h3>Zéro frais caché</h3><p className="muted">Le prix affiché dans votre devise avant paiement est le prix final ; il n'y a pas de frais ajoutés à l'étape de paiement.</p></div>
           <div className="card"><h3>Zéro faux avis</h3><p className="muted">Vérifié dans le code source : aucun témoignage, note ou avis client n'est affiché nulle part dans l'application — ni vrai ni inventé. S'il y en a un jour, ce seront de vrais avis attribuables.</p></div>
-          <div className="card"><h3>Zéro promesse non prouvée</h3><p className="muted">La page d'accueil dit explicitement « aucune promesse de viralité » pour l'analyse TikTok, et les CGU rappellent que les réponses de l'IA peuvent être inexactes. Aucun chiffre de performance n'est avancé sans donnée réelle derrière.</p></div>
+          <div className="card"><h3>Zéro promesse non prouvée</h3><p className="muted">La page d'accueil et les offres affichent ce qui n'est pas garanti (viralité, abonnés, monétisation), et les CGU rappellent que les réponses de l'IA peuvent être inexactes. Aucun chiffre de performance n'est avancé sans donnée réelle derrière.</p></div>
         </div>
       )}
 

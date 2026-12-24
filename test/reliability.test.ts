@@ -58,3 +58,18 @@ test('réponses HTTP compressées (gzip) au-delà d\'un certain poids, quand le 
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('content-encoding'), 'gzip');
 });
+
+test('anti-rafale : les fichiers /assets/ ont leur propre plafond et n\'épuisent pas celui de l\'API (visiteurs partageant une IP)', async () => {
+  const { config } = await import('../server/config.js');
+  const c = config as any; const avant = [c.apiBurstPerIpPerSecond, c.assetBurstPerIp];
+  c.apiBurstPerIpPerSecond = 5; c.assetBurstPerIp = 20;
+  try {
+    const ip = '192.0.2.201'; const n = (k: number, p: string) => Promise.all(Array.from({ length: k }, () => t.call('GET', p, { ip }).then((r) => r.status)));
+    assert.ok((await n(20, '/assets/inexistant.css')).every((s) => s !== 429), 'sous le plafond des fichiers : aucun refus');
+    assert.ok((await n(5, '/api/plans')).every((s) => s === 200), "l'API reste disponible après le chargement des fichiers");
+    assert.ok((await n(3, '/api/plans')).every((s) => s === 429), "le seuil strict de l'API est inchangé");
+    assert.ok((await n(3, '/assets/inexistant.css')).every((s) => s === 429), 'les fichiers restent plafonnés');
+    await n(80, '/assets/inexistant.css');
+    assert.equal((await t.call('GET', '/api/plans', { ip })).status, 403, 'une rafale massive de fichiers bloque toujours l\'IP');
+  } finally { [c.apiBurstPerIpPerSecond, c.assetBurstPerIp] = avant; }
+});

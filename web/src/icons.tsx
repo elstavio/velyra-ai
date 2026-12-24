@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 /**
  * M4 : bibliothèque SVG centralisée — harmonise les icônes de la navigation principale, de l'administration
  * et des plateformes sociales (jusqu'ici des glyphes Unicode dépendant de la police système, cf. l'audit M4),
@@ -25,7 +26,7 @@
  */
 import { useId } from 'react';
 
-export type IconCmp = () => JSX.Element;
+export type IconCmp = () => ReactElement;
 
 /* ------------------------------------------------------------------ Navigation principale (app) */
 

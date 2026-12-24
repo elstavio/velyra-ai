@@ -11,7 +11,7 @@ Construite à partir de votre cahier des charges (`Cahier_des_charges_revise.doc
 | Backend | Node 22 + TypeScript, **sans framework** (routeur HTTP maison), `node:sqlite` en dev/tests, PostgreSQL en production (paquet `pg`) |
 | Frontend | React 19, hash-routing, bundle esbuild, mobile d'abord, en français |
 | Dépendances d'exécution | une seule : `pg` |
-| Hébergement visé | Render (backend, gratuit) + Neon (PostgreSQL gratuit) + Netlify (frontend, facultatif — le backend sert déjà le frontend) |
+| Hébergement visé | Render (backend, gratuit) + Supabase ou Neon (PostgreSQL) + Netlify (frontend, facultatif — le backend sert déjà le frontend) |
 
 Écart avec le scaffold d'origine (NestJS/Next.js/Prisma/Redis/Qdrant/K8s/Terraform/mobile/desktop) : ces briques **ne sont pas** construites. Voir « Non réalisé ».
 
@@ -28,12 +28,20 @@ En dehors de la production : paiements **simulés** (page « Simuler un paiement
 
 Mot de passe admin : 16 caractères minimum (majuscule, minuscule, chiffre, symbole). L'administration est à `/#/admin/connexion` : mot de passe → configuration de l'application d'authentification (TOTP) → 10 codes de secours affichés **une seule fois** → code email si nouvel appareil/réseau. Après le premier démarrage, **supprimez `ADMIN_INITIAL_PASSWORD`** de l'environnement.
 
+## Site public
+L'accueil (`web/src/landing.tsx`, `web/src/site.css`) repose sur un nuage de points en relief qui se réorganise en formes (`web/src/points.tsx`, canvas, sans bibliothèque ni image). Toutes les animations s'arrêtent si le visiteur demande moins de mouvement. La police Host Grotesk (licence OFL) est hébergée dans `web/public/assets/fonts`, car la CSP bloque Google Fonts.
+
+### Monnaies
+
+Chaque pays affiche sa monnaie (`server/data/regions.ts`). Le prix est celui fixé dans Admin › Offres et prix, sinon une conversion arrondie au taux du jour (`server/services/rates.ts`, source `RATES_URL`, taux de secours dans `server/data/rates.ts`). Quand ni CinetPay ni Stripe n'accepte la monnaie, le paiement est débité en dollars et le montant est affiché avant de payer. Sans clé Stripe, seules XOF, XAF, CDF, GNF et USD peuvent être débitées.
+
 ## Déploiement gratuit
 
-1. **PostgreSQL (Neon)** : créez un projet, copiez la chaîne de connexion dans `DATABASE_URL`. Le schéma est créé automatiquement au démarrage.
+1. **PostgreSQL (Supabase ou Neon)** : créez un projet, copiez la chaîne de connexion dans `DATABASE_URL` (Supabase : « Connect », puis « Session pooler »). N'utilisez pas la base gratuite de Render : elle expire après 30 jours. Si la base ne répond pas, le site affiche une page d'attente et réessaie toutes les 15 secondes. Le schéma est créé automatiquement au démarrage.
 2. **Clé de chiffrement** : `openssl rand -base64 32` → `ENCRYPTION_KEY`. Conservez-la précieusement : sans elle, les numéros de virement chiffrés sont illisibles.
 3. **Backend (Render)** : poussez le dossier sur GitHub, créez un *Web Service* (ou « Blueprint » avec `render.yaml`), renseignez les variables de `.env.example`. `APP_URL` = l'URL https de ce service.
-4. **CinetPay** : renseignez `CINETPAY_APIKEY`, `CINETPAY_SITE_ID`, `CINETPAY_SECRET_KEY`, `CINETPAY_TRANSFER_PASSWORD`. URL de notification à déclarer : `APP_URL/api/webhooks/cinetpay` ; retour : `APP_URL/payment/return`.
+4. **Paystack (recommandé sans entreprise enregistrée, Côte d'Ivoire)** : avec `PAYMENT_PROVIDER=auto`, renseignez `PAYSTACK_SECRET_KEY` (`sk_live_…`). Webhook à déclarer chez Paystack : `APP_URL/api/webhooks/paystack` ; s'il fournit un secret `whsec_…`, mettez-le dans `PAYSTACK_WEBHOOK_SECRET`. Encaissement en XOF : Wave, Orange et MTN en Côte d'Ivoire, carte ailleurs. Paystack verse l'argent lui-même ; plafond de 3 000 000 XOF pour un compte « Starter » (support.paystack.com/en/articles/2128898).
+4b. **CinetPay** : renseignez `CINETPAY_APIKEY`, `CINETPAY_SITE_ID`, `CINETPAY_SECRET_KEY`, `CINETPAY_TRANSFER_PASSWORD`. URL de notification à déclarer : `APP_URL/api/webhooks/cinetpay` ; retour : `APP_URL/payment/return`.
 5. **Frontend séparé (facultatif, Netlify)** : le backend sert déjà l'interface ; si vous préférez Netlify, déployez le dépôt avec `netlify.toml`, définissez `API_BASE` = URL du backend, et mettez l'URL Netlify dans `CORS_ORIGIN` côté backend.
 6. **OpenAI** : `OPENAI_API_KEY` (modèles par défaut : `gpt-6.1-sol` pour le chat, `gpt-6-luna` pour les agents ; modifiables via `OPENAI_MODEL`, `SYSTEM_AGENT_MODEL`). Vérifiez ces noms de modèles sur votre compte OpenAI avant production.
 6b. **Stripe (Europe : SEPA, Apple Pay, Google Pay, carte)** : `STRIPE_SECRET_KEY`, puis créez un webhook vers `APP_URL/api/webhooks/stripe` (événement `checkout.session.completed` et `checkout.session.expired`) et copiez son secret dans `STRIPE_WEBHOOK_SECRET`. Activez SEPA dans le tableau de bord Stripe. Apple Pay/Google Pay apparaissent dans la page Stripe sur les appareils compatibles.
@@ -43,13 +51,13 @@ Mot de passe admin : 16 caractères minimum (majuscule, minuscule, chiffre, symb
 7. Docker : `docker compose up --build` (mode démonstration local avec PostgreSQL).
 
 ### Limites des hébergements gratuits (à connaître)
-- Render gratuit met le service en veille après inactivité (premier appel lent) et son disque est éphémère : les sauvegardes logiques de l'admin doivent être **téléchargées régulièrement**. La base vit chez Neon, pas sur Render.
+- Render gratuit met le service en veille après inactivité (premier appel lent) et son disque est éphémère : les sauvegardes logiques de l'admin doivent être **téléchargées régulièrement**. La base vit chez Supabase ou Neon, pas sur Render.
 - Les **virements automatiques CinetPay** exigent, selon leur documentation, une confirmation par email ou une IP fixe autorisée chez CinetPay ; les IP du palier gratuit de Render sont dynamiques. Tant que ce n'est pas réglé, laissez les virements en pause (les encaissements restent dans le portefeuille admin).
 - Le limiteur de débit est en mémoire : valable pour **une seule instance**.
 
 ## Ce qui est testé / non testé
 
-**Testé (automatisé)** — 128 tests Node, tous passent (dont : module Social avec faux serveurs TikTok/Google/Meta/WhatsApp, connexion Apple avec faux jeton signé, code email, Stripe avec faux serveur et signature de webhook, requête OpenAI Responses avec faux serveur, 6 agents + superviseur) : hachage/chiffrement/TOTP (vecteurs RFC 6238), inscription et vérifications, essais gratuits (décrément atomique, remboursement en cas d'échec fournisseur), paiements (idempotence, montant/devise incohérents, anti-fraude), portefeuille, virements (reprises, jamais de double envoi automatique), connexion admin 2FA, blocage d'IP, chaîne d'intégrité du journal de sécurité, API publique, conversations/mémoire/documents/agents/workflows/marketplace, TikTok.
+**Testé (automatisé)** — 160 tests Node, tous passent (dont : module Social avec faux serveurs TikTok/Google/Meta/WhatsApp, connexion Apple avec faux jeton signé, code email, Stripe avec faux serveur et signature de webhook, requête OpenAI Responses avec faux serveur, 6 agents + superviseur) : hachage/chiffrement/TOTP (vecteurs RFC 6238), inscription et vérifications, essais gratuits (décrément atomique, remboursement en cas d'échec fournisseur), paiements (idempotence, montant/devise incohérents, anti-fraude), portefeuille, virements (reprises, jamais de double envoi automatique), connexion admin 2FA, blocage d'IP, chaîne d'intégrité du journal de sécurité, API publique, conversations/mémoire/documents/agents/workflows/marketplace, TikTok.
 **Testé (manuellement, navigateur Chromium, mode démonstration)** : parcours utilisateur complet jusqu'à l'abonnement et connexion/consoles admin, sans erreur JavaScript.
 **Testé (partiellement)** : compatibilité PostgreSQL 16 — les ~4 400 requêtes SQL générées par les tests ont été rejouées sur un vrai PostgreSQL 16 sans erreur, **mais pas via le pilote `pg`** du code applicatif.
 
@@ -68,9 +76,13 @@ Le typage TypeScript strict du serveur est vérifié (`tsc`) ; celui du frontend
 ## Non réalisé
 Fournisseurs Google Gemini et xAI ; embeddings/Qdrant ; Redis ; application mobile React Native ; application Electron ; Kubernetes/Terraform ; notifications push ; architecture distribuée multi-services (voir le mapping des 15 systèmes de sécurité plus bas pour le détail et les raisons).
 
-## Réseaux sociaux et agent « Créateur de contenu » (offre payante « Velyra Social »)
-**Ce que fait la version actuelle** : l'abonné Social connecte ses comptes (TikTok, YouTube, Facebook Pages, Instagram professionnel par OAuth ; WhatsApp Business en saisissant l'identifiant du numéro et un jeton Meta), le serveur lit ses statistiques (abonnés, vues, publications récentes) en **lecture seule**, puis l'agent « Créateur de contenu » (Réseaux › Studio) produit plans de contenu, idées, scripts, légendes, messages de vente et analyses à partir de ces vrais chiffres, pour créateurs ou commerçants. Les jetons sont chiffrés (AES-256) ; la déconnexion les supprime et révoque l'accès chez TikTok/Google.
-**Ce qu'elle ne fait pas** : aucune publication automatique, aucun envoi de message WhatsApp, aucune promesse de revenus. Ces fonctions exigent des autorisations supplémentaires validées par chaque plateforme (par ex. `video.publish`, `instagram_content_publish`, `youtube.upload`), à ajouter plus tard.
+## Réseaux sociaux : analyse gratuite, puis offre « Velyra Social »
+**But de l'application** : aider chaque utilisateur à faire grandir ses comptes (abonnés, j'aime, partages, commentaires) et à viser la monétisation, sans jamais la promettre.
+**Gratuit, avant tout paiement** : jusqu'à 3 comptes TikTok, YouTube, Facebook (Pages) ou Instagram professionnel, reliés par OAuth ou saisis à la main. Un accord versionné est exigé et enregistré (`social_consents`) ; l'usage des chiffres par l'IA est un choix séparé, compte par compte. L'analyse (`server/services/diagnostic.ts`) est un calcul sans IA : monétisation programme par programme d'après `server/data/monetisation.ts` (règles officielles, sources et date de lecture affichées), portée d'après les publications de l'utilisateur, puis 2 à 4 actions. Nouvelle lecture gratuite tous les 7 jours.
+**À entretenir** : relisez les pages citées dans `server/data/monetisation.ts` régulièrement, mettez à jour les pays, les seuils et `VERIFIE`. Les repères « fort, moyen, faible » sont ceux de Velyra, pas des règles de plateforme.
+**Avec l'offre Social** : analyses à volonté, jusqu'à 10 comptes, contenus écrits à partir des chiffres (si l'utilisateur l'autorise), brouillons et publication après deux accords, WhatsApp Business.
+**Programme viral** (`server/services/viral.ts`, page Viral) : trois versions d'une vidéo, contrôle avant publication d'après `server/data/algorithme.ts` (ce que TikTok, YouTube et Instagram disent de leur recommandation, avec sources ; page de Meta sur Facebook non lue), puis mesure comparée au niveau habituel, figé à la publication. Il n'agit pas sur l'algorithme : TikTok interdit les services qui gonflent l'engagement ou trompent son système.
+**Non garanti** : ni viralité, ni monétisation, ni revenus. Les compteurs par publication de Facebook dépendent des autorisations accordées par Meta et n'ont pas été vérifiés en réel.
 **À faire par vous (obligatoire, rien ne marche sans)** : créer une application développeur chez TikTok (developers.tiktok.com), Google (console Cloud, API YouTube Data), Meta (developers.facebook.com, type Business), y déclarer l'URL de retour `APP_URL/api/social/callback/<plateforme>`, renseigner les clés (`.env.example`), puis **faire valider l'application** par chaque plateforme (revue d'application, politique de confidentialité en ligne). Avant validation, seuls les comptes « testeurs » que vous déclarez peuvent se connecter. Instagram : compte professionnel relié à une Page Facebook (comptes personnels non pris en charge). WhatsApp : jeton d'utilisateur système créé dans Meta Business.
 Prix de l'offre Social (exemples à ajuster) : 9 000 XOF/XAF, 27 000 CDF, 144 000 GNF, 15 USD, 14 EUR pour 30 jours, Pro inclus.
 

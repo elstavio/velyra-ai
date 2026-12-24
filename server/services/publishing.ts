@@ -39,7 +39,7 @@ async function clean(db: Db, userId: string, b: any, existing?: PostRow) {
   let recipient: string | null = (b?.recipient ?? existing?.recipient ?? null) || null;
   if (platform === 'whatsapp') { recipient = String(recipient ?? '').replace(/[^\d]/g, ''); if (recipient.length < 8 || recipient.length > 15) throw bad('invalid_recipient', 'Numéro du destinataire invalide (format international, chiffres uniquement)'); } else recipient = null;
   let accountId: string | null = b && 'accountId' in b ? (b.accountId ? String(b.accountId) : null) : existing?.account_id ?? null;
-  if (accountId) { const a = await db.get<{ platform: string }>(`SELECT platform FROM social_accounts WHERE id=$1 AND user_id=$2`, [accountId, userId]); if (!a) throw new HttpError(404, 'not_found', 'Compte introuvable'); if (a.platform !== platform) throw bad('platform_mismatch', 'Ce compte ne correspond pas à la plateforme choisie'); }
+  if (accountId) { const a = await db.get<{ platform: string }>(`SELECT platform FROM social_accounts WHERE id=$1 AND user_id=$2 AND status <> 'manual'`, [accountId, userId]); if (!a) throw new HttpError(404, 'not_found', 'Compte introuvable'); if (a.platform !== platform) throw bad('platform_mismatch', 'Ce compte ne correspond pas à la plateforme choisie'); }
   const kind = P.API_PUBLISH.includes(platform as Platform) ? 'api' : 'manual';
   return { platform, body, link, imageUrl, recipient, accountId, kind, title: b?.title ? str(b.title, 'titre', { max: 80 }) : existing?.title ?? null };
 }

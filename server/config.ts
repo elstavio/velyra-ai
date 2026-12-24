@@ -35,6 +35,18 @@ function loadEncryptionKey(): Buffer {
 
 const appUrlResolved = str('APP_URL', `http://localhost:${num('PORT', 3000)}`).replace(/\/$/, '');
 
+/** « auto » : le service de paiement dont la clé est présente ; sans clé, la démonstration si elle est autorisée. */
+function choixPaiement(): 'cinetpay' | 'paystack' | 'mock' {
+  const v = str('PAYMENT_PROVIDER', isProd ? 'cinetpay' : 'mock');
+  if (v !== 'auto') return v as 'cinetpay' | 'paystack' | 'mock';
+  return str('PAYSTACK_SECRET_KEY') ? 'paystack' : str('CINETPAY_APIKEY') ? 'cinetpay' : bool('ALLOW_MOCK_PROVIDERS', !isProd) ? 'mock' : 'cinetpay';
+}
+/** Paystack verse l'argent lui-même : jamais de virement à lancer avec lui, quel que soit PAYOUT_PROVIDER. */
+function choixVirement(): 'cinetpay' | 'mock' | 'none' {
+  const p = choixPaiement(); if (p === 'paystack') return 'none';
+  const v = str('PAYOUT_PROVIDER', isProd ? 'cinetpay' : 'mock'); return v === 'auto' ? (p === 'mock' ? 'mock' : str('CINETPAY_TRANSFER_PASSWORD') ? 'cinetpay' : 'none') : v as 'cinetpay' | 'mock' | 'none';
+}
+
 export const config = {
   isProd,
   port: num('PORT', 3000),
@@ -62,6 +74,9 @@ export const config = {
   otpTtlMinutes: num('OTP_TTL_MINUTES', 10),
   otpMaxAttempts: 5,
 
+  /** Taux de change du jour, pour convertir les prix que vous n'avez pas fixés dans une monnaie. */
+  ratesUrl: process.env.RATES_URL || 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
+
   // Limitation de débit (§2 et §8)
   signupPerIpPerHour: num('RL_SIGNUP_PER_IP_HOUR', 20),
   loginPerIpPer10Min: num('RL_LOGIN_PER_IP_10MIN', 20),
@@ -71,6 +86,9 @@ export const config = {
    * Beaucoup plus haut en test : les suites de tests appellent l'API en rafale légitime sur une IP partagée. */
   apiBurstPerIpPerSecond: num('RL_API_BURST_PER_IP_SEC', isTest ? 100_000 : 15),
   apiBurstWindowMs: num('RL_API_BURST_WINDOW_MS', 2000),
+  /** Fichiers statiques /assets/ : mêmes fenêtres, plafonds dix fois plus larges, sans jamais être illimités. */
+  assetBurstPerIp: num('RL_ASSET_BURST_PER_IP', 150),
+  assetPerIpPerMinute: num('RL_ASSET_PER_IP_MIN', 2400),
   /** Au-delà de ce nombre de comptes créés depuis une même IP en 15 min -> vérification supplémentaire (jamais de blocage VPN). */
   signupBurstThreshold: num('SIGNUP_BURST_THRESHOLD', 5),
 
@@ -94,8 +112,8 @@ export const config = {
   ownerNotifyPhone: str('OWNER_NOTIFY_PHONE'),
 
   // Paiements (§3)
-  paymentProvider: str('PAYMENT_PROVIDER', isProd ? 'cinetpay' : 'mock') as 'cinetpay' | 'mock',
-  payoutProvider: str('PAYOUT_PROVIDER', isProd ? 'cinetpay' : 'mock') as 'cinetpay' | 'mock',
+  paymentProvider: choixPaiement(),
+  payoutProvider: choixVirement(),
   allowMock: bool('ALLOW_MOCK_PROVIDERS', !isProd),
   cinetpay: {
     apiKey: str('CINETPAY_APIKEY'),
@@ -105,6 +123,8 @@ export const config = {
     checkoutBase: str('CINETPAY_CHECKOUT_BASE', 'https://api-checkout.cinetpay.com/v2'),
     transferBase: str('CINETPAY_TRANSFER_BASE', 'https://client.cinetpay.com/v1'),
   },
+  // Paystack : accepte en Côte d'Ivoire une activité non enregistrée (compte « Starter »).
+  paystack: { secretKey: str('PAYSTACK_SECRET_KEY'), webhookSecret: str('PAYSTACK_WEBHOOK_SECRET'), base: str('PAYSTACK_API_BASE', 'https://api.paystack.co') },
   // Stripe : cartes, Apple Pay, Google Pay (via Checkout hébergé) et prélèvement SEPA — surtout pour l'Europe (CinetPay ne les propose pas).
   stripe: { secretKey: str('STRIPE_SECRET_KEY'), webhookSecret: str('STRIPE_WEBHOOK_SECRET'), base: str('STRIPE_API_BASE', 'https://api.stripe.com') },
   payoutMinAmount: num('PAYOUT_MIN_AMOUNT', 100),
@@ -175,6 +195,8 @@ export function assertProductionConfig(): string[] {
   if (config.paymentProvider === 'mock' && !config.allowMock) problems.push('PAYMENT_PROVIDER=mock interdit en production');
   if (config.paymentProvider === 'cinetpay' && (!config.cinetpay.apiKey || !config.cinetpay.siteId || !config.cinetpay.secretKey))
     problems.push('CINETPAY_APIKEY, CINETPAY_SITE_ID et CINETPAY_SECRET_KEY sont requis');
+  if (config.paymentProvider === 'paystack' && !/^sk_(live|test)_/.test(config.paystack.secretKey)) problems.push('PAYSTACK_SECRET_KEY doit commencer par sk_live_ (clé secrète, pas la clé publique pk_)');
+  if (config.paymentProvider === 'paystack' && config.paystack.secretKey.startsWith('sk_test_') && !config.allowMock) problems.push('PAYSTACK_SECRET_KEY est une clé de test : aucun argent réel ne serait encaissé');
   if (!config.databaseUrl) problems.push('DATABASE_URL (PostgreSQL) est requis en production');
   if (config.stripe.secretKey && !config.stripe.webhookSecret) problems.push('STRIPE_WEBHOOK_SECRET est requis quand STRIPE_SECRET_KEY est défini');
   if (!config.appUrl.startsWith('https://')) problems.push('APP_URL doit être en https en production');

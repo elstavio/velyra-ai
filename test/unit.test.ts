@@ -8,7 +8,8 @@ import { cinetpayToken, cinetpayTokenValid, cleanDescription } from '../server/p
 import { chunkText, tokenize } from '../server/services/knowledge.js';
 import { zScore } from '../server/services/insights.js';
 import { parseCsv, analyzePosts, extractHashtags } from '../server/services/tiktok.js';
-import { COUNTRIES, methodsFor } from '../server/data/regions.js';
+import { RATES } from '../server/data/rates.js';
+import { CINETPAY_CURRENCIES, COUNTRIES, chargeCurrency, methodsFor } from '../server/data/regions.js';
 import { normalizePhone } from '../server/lib/util.js';
 import { assertSafeJsonStructure } from '../server/lib/waf.js';
 
@@ -66,7 +67,10 @@ test('CinetPay : jeton HMAC (ordre des champs de la documentation) et descriptio
 });
 test('régions : pays, devises CinetPay, moyens par région', () => {
   assert.equal(COUNTRIES.CI.currency, 'XOF'); assert.equal(COUNTRIES.CM.currency, 'XAF'); assert.equal(COUNTRIES.CD.currency, 'CDF'); assert.equal(COUNTRIES.GN.currency, 'GNF');
-  for (const c of Object.values(COUNTRIES)) assert.ok(['XOF', 'XAF', 'CDF', 'GNF', 'USD'].includes(c.currency));
+  // Chaque pays a sa monnaie : le dollar n'est affiché qu'aux États-Unis et pour « Autre pays ».
+  assert.deepEqual(Object.entries(COUNTRIES).filter(([, c]) => c.currency === 'USD').map(([k]) => k).sort(), ['OTHER', 'US']);
+  for (const [k, cur] of Object.entries({ GH: 'GHS', NG: 'NGN', KE: 'KES', MA: 'MAD', ZA: 'ZAR', EG: 'EGP', FR: 'EUR', GB: 'GBP', CH: 'CHF', CA: 'CAD', JP: 'JPY' })) assert.equal(COUNTRIES[k].currency, cur, k);
+  for (const [k, c] of Object.entries(COUNTRIES)) { assert.ok(RATES[c.currency] > 0, `taux manquant : ${k}`); for (const m of methodsFor(c.region, false)) if (m.available) assert.ok(CINETPAY_CURRENCIES.has(chargeCurrency(c, m.id, false)), `${k} ${m.id}`); }
   assert.deepEqual(methodsFor('west_africa').filter((m) => m.available).map((m) => m.id), ['wave', 'mtn', 'orange', 'moov', 'card']);
   assert.deepEqual(methodsFor('central_africa').map((m) => m.id), ['card']);
   const eu = methodsFor('europe');

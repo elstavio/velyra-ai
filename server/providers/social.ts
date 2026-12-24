@@ -122,11 +122,24 @@ export async function fetchMetrics(p: Platform, externalId: string, t: Tokens, f
     const v = await json(await f('https://open.tiktokapis.com/v2/video/list/?fields=id,title,create_time,view_count,like_count,comment_count,share_count', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ max_count: 20 }) }), 'TikTok (vidéos)');
     m.recent = (v.data?.videos ?? []).map((x: any) => ({ title: String(x.title ?? '').slice(0, 120), views: num(x.view_count), likes: num(x.like_count), comments: num(x.comment_count), shares: num(x.share_count), at: x.create_time ? new Date(Number(x.create_time) * 1000).toISOString() : null }));
   } else if (p === 'youtube') {
-    const c = await json(await f('https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true', { headers: auth }), 'YouTube (statistiques)');
+    const c = await json(await f('https://www.googleapis.com/youtube/v3/channels?part=statistics,contentDetails&mine=true', { headers: auth }), 'YouTube (statistiques)');
     const st = c.items?.[0]?.statistics ?? {}; m.followers = num(st.subscriberCount); m.posts = num(st.videoCount); m.views = num(st.viewCount);
+    // Dernières vidéos (même portée youtube.readonly). Facultatif : un échec ici ne doit pas priver l'utilisateur de ses chiffres de chaîne.
+    const up = c.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+    if (up) try {
+      const l = await json(await f(`https://www.googleapis.com/youtube/v3/playlistItems?${new URLSearchParams({ part: 'contentDetails', playlistId: up, maxResults: '20' })}`, { headers: auth }), 'YouTube (vidéos)');
+      const ids = (l.items ?? []).map((x: any) => x.contentDetails?.videoId).filter(Boolean);
+      const v = ids.length ? await json(await f(`https://www.googleapis.com/youtube/v3/videos?${new URLSearchParams({ part: 'snippet,statistics', id: ids.join(',') })}`, { headers: auth }), 'YouTube (vidéos)') : { items: [] };
+      m.recent = (v.items ?? []).map((x: any) => ({ title: String(x.snippet?.title ?? '').slice(0, 120), views: num(x.statistics?.viewCount), likes: num(x.statistics?.likeCount), comments: num(x.statistics?.commentCount), shares: null, at: x.snippet?.publishedAt ?? null }));
+    } catch { /* chiffres de chaîne conservés */ }
   } else if (p === 'facebook') {
     const r = await json(await f(`https://graph.facebook.com/${config.social.meta.version}/${externalId}?${new URLSearchParams({ fields: 'followers_count,fan_count', access_token: t.accessToken })}`), 'Facebook (page)');
     m.followers = num(r.followers_count ?? r.fan_count);
+    // Publications de la Page : Meta peut refuser certains compteurs selon les autorisations accordées. Dans ce cas, on garde le nombre d'abonnés.
+    try {
+      const l = await json(await f(`https://graph.facebook.com/${config.social.meta.version}/${externalId}/published_posts?${new URLSearchParams({ fields: 'message,created_time,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)', limit: '20', access_token: t.accessToken })}`), 'Facebook (publications)');
+      m.recent = (l.data ?? []).map((x: any) => ({ title: String(x.message ?? '').slice(0, 120), views: null, likes: num(x.reactions?.summary?.total_count), comments: num(x.comments?.summary?.total_count), shares: num(x.shares?.count) ?? 0, at: x.created_time ?? null }));
+    } catch { /* abonnés conservés */ }
   } else if (p === 'instagram') {
     const g = `https://graph.facebook.com/${config.social.meta.version}`;
     const r = await json(await f(`${g}/${externalId}?${new URLSearchParams({ fields: 'followers_count,media_count', access_token: t.accessToken })}`), 'Instagram (compte)');

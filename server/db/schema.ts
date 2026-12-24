@@ -169,6 +169,16 @@ const statements: string[] = [
   `CREATE TABLE IF NOT EXISTS oauth_states (
     state_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, platform TEXT NOT NULL, expires_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS social_consents (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, platform TEXT NOT NULL, version TEXT NOT NULL, ai_use INTEGER NOT NULL, ip TEXT, created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS ix_social_consents ON social_consents(user_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS viral_essais (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, account_id TEXT, platform TEXT NOT NULL, topic TEXT NOT NULL, versions TEXT NOT NULL, output TEXT NOT NULL,
+    status TEXT NOT NULL, version INTEGER, controles TEXT, mesure TEXT, habituel INTEGER, resultat INTEGER, followers_avant INTEGER, followers_apres INTEGER, verdict TEXT,
+    published_at TEXT, measured_at TEXT, created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS ix_viral_essais ON viral_essais(user_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS social_content (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, platform TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, output TEXT NOT NULL, created_at TEXT NOT NULL
   )`,
@@ -278,12 +288,28 @@ export async function migrate(db: Db): Promise<void> {
   await addColumn(db, 'doc_chunks', 'embedding', 'TEXT');
   await addColumn(db, 'doc_chunks', 'embedding_model', 'TEXT');
   await addColumn(db, 'documents', 'source', 'TEXT');
+  // Diagnostic des comptes : accord pour l'usage par l'IA et informations que la plateforme ne transmet pas, saisies par l'utilisateur.
+  await addColumn(db, 'social_accounts', 'ai_use', 'INTEGER');
+  await addColumn(db, 'social_accounts', 'declared', 'TEXT');
+  await addColumn(db, 'oauth_states', 'ai_use', 'INTEGER');
+  await fermerAccesPublic(db);
+}
+
+/**
+ * Supabase publie les tables du schéma « public » par son API. La sécurité par ligne, sans aucune règle, ferme cet accès ;
+ * le serveur, propriétaire des tables, garde le sien. Sans effet sur SQLite ni sur les tables qui ne sont pas à nous.
+ */
+async function fermerAccesPublic(db: Db): Promise<void> {
+  if (db.dialect !== 'postgres') return;
+  const noms = statements.map((x) => /^\s*CREATE TABLE IF NOT EXISTS (\w+)/.exec(x)?.[1]).filter((x): x is string => !!x);
+  const ouvertes = await db.query<{ relname: string }>(`SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=current_schema() AND c.relkind='r' AND NOT c.relrowsecurity AND pg_get_userbyid(c.relowner)=current_user`);
+  for (const t of ouvertes) if (noms.includes(t.relname)) await db.run(`ALTER TABLE ${t.relname} ENABLE ROW LEVEL SECURITY`);
 }
 
 /** Tables exportées par la sauvegarde logique (ordre de restauration). */
 export const BACKUP_TABLES = [
   'users', 'plans', 'plan_prices', 'payments', 'subscriptions', 'wallets', 'wallet_ledger', 'payout_accounts', 'payouts',
-  'fraud_reports', 'security_events', 'ip_blocks', 'tasks', 'tiktok_accounts', 'tiktok_posts', 'tiktok_snapshots', 'social_accounts', 'social_snapshots', 'social_content', 'token_balances', 'token_ledger', 'social_posts', 'post_approvals', 'integrity_findings',
+  'fraud_reports', 'security_events', 'ip_blocks', 'tasks', 'tiktok_accounts', 'tiktok_posts', 'tiktok_snapshots', 'social_accounts', 'social_snapshots', 'social_consents', 'social_content', 'viral_essais', 'token_balances', 'token_ledger', 'social_posts', 'post_approvals', 'integrity_findings',
   'ai_proposals', 'ai_runs', 'agent_runs', 'settings', 'audit_log', 'known_devices',
   'agents', 'conversations', 'messages', 'memories', 'documents', 'doc_chunks', 'workflows', 'workflow_runs', 'marketplace_listings', 'api_keys',
   'honeypot_hits', 'payout_confirmations', 'webauthn_credentials',

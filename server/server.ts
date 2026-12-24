@@ -47,9 +47,13 @@ export function createHttpServer(app: App): http.Server {
       // Plafond de comptage large (bien au-delà du seuil autorisé) : une fois le seuil atteint, hit() normal
       // n'incrémenterait plus jamais le compteur (il refuserait d'empiler), ce qui empêcherait de jamais
       // détecter une rafale massive derrière le seuil — d'où un plafond de comptage distinct du seuil autorisé.
-      const burst = hit(`burst:${ip}`, config.apiBurstPerIpPerSecond * 50, config.apiBurstWindowMs);
-      if (burst.count > config.apiBurstPerIpPerSecond) {
-        if (burst.count >= config.apiBurstPerIpPerSecond * 4 && !isBlocked(ip)) {
+      // Fichiers du site (/assets/ : polices, styles, script) : compteur séparé et plus large. Une seule page en charge
+      // plusieurs, et beaucoup de visiteurs partagent une même IP (opérateur mobile, wifi). L'API garde son seuil strict.
+      const asset = (method === 'GET' || head) && path.startsWith('/assets/');
+      const burstMax = asset ? config.assetBurstPerIp : config.apiBurstPerIpPerSecond;
+      const burst = hit(`${asset ? 'asset-' : ''}burst:${ip}`, burstMax * 50, config.apiBurstWindowMs);
+      if (burst.count > burstMax) {
+        if (burst.count >= burstMax * 4 && !isBlocked(ip)) {
           await blockIp(db, ip, `Rafale anormale de requêtes (${burst.count} en ${config.apiBurstWindowMs}ms)`, { hours: 1 });
         } else {
           void logEvent(db, 'burst_rate_limited', 'low', { ip, detail: { count: burst.count, path } });
@@ -57,7 +61,7 @@ export function createHttpServer(app: App): http.Server {
         res.setHeader('retry-after', '2');
         throw new HttpError(429, 'rate_limited', 'Trop de requêtes, ralentissez.');
       }
-      const rl = hit(`api:${ip}`, config.apiPerIpPerMinute, 60_000);
+      const rl = asset ? hit(`asset:${ip}`, config.assetPerIpPerMinute, 60_000) : hit(`api:${ip}`, config.apiPerIpPerMinute, 60_000);
       if (!rl.allowed) { res.setHeader('retry-after', String(rl.retryAfterSec)); throw new HttpError(429, 'rate_limited', 'Trop de requêtes, ralentissez.'); }
 
       // --- Piège anti-intrusion : routes qui n'existent dans aucune interface légitime (voir services/honeypot.ts).

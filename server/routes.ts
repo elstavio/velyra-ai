@@ -1,3 +1,8 @@
+import { PROGRAMMES, VERIFIE } from './data/monetisation.js';
+import { ENGAGEMENTS } from './data/algorithme.js';
+import * as viral from './services/viral.js';
+import * as mentions from './services/mentions.js';
+import { priceIn, ratesInfo } from './services/rates.js';
 import { config } from './config.js';
 import type { App } from './app.js';
 import { Router, html, redirect, text, Raw, type Req } from './lib/http.js';
@@ -28,6 +33,7 @@ import * as integrity from './services/integrity.js';
 import * as keys from './services/apikeys.js';
 import * as extract from './services/extract.js';
 import { cinetpayTokenValid } from './providers/cinetpay.js';
+import { paystackSignatureValid, paystackTest } from './providers/paystack.js';
 import { stripeSignatureValid } from './providers/stripe.js';
 import * as sysagents from './services/sysagents.js';
 import { MockPayments } from './providers/mock.js';
@@ -54,9 +60,10 @@ export function buildRouter(app: App): Router {
   });
   R.get('/api/config', 'none', () => ({
     app: 'Velyra AI', trialTasks: config.trialTasks, googleClientId: config.googleClientId || null, appleClientId: config.appleClientId || null, emailCodeLogin: true, stripe: !!app.stripe, flags: config.flags,
-    paymentProvider: app.payments.name, demoMode: app.payments.name === 'mock', aiProviders: providerIds(),
+    paymentProvider: app.payments.name, demoMode: app.payments.name === 'mock' || (app.payments.name === 'paystack' && paystackTest()), aiProviders: providerIds(),
     countries: countryList(),
   }));
+  R.get('/api/mentions', 'none', () => mentions.lire(db));
   R.get('/api/plans', 'none', (r) => pay.listPlans(db, r.query.country ? String(r.query.country).toUpperCase() : null));
 
   R.post('/api/auth/register', 'none', async (r) => { const u = await auth.register(db, r, r.body); return { ok: true, email: u.email, needsExtraVerification: u.needsExtraVerification }; });
@@ -91,7 +98,7 @@ export function buildRouter(app: App): Router {
   R.del('/api/account/sessions/:id', 'user', async (r) => { await auth.revokeSession(db, U(r).id, r.params.id); return { ok: true }; });
   R.post('/api/account/sessions/revoke-others', 'user', async (r) => { await auth.revokeAllSessions(db, U(r).id, r.session!.id); return { ok: true }; });
   R.post('/api/account/delete-code', 'user', async (r) => { await auth.requestAccountDeletionCode(db, U(r)); return { ok: true }; });
-  R.post('/api/account/delete', 'user', async (r) => { await auth.deleteAccount(db, U(r), r.body); return { ok: true }; });
+  R.post('/api/account/delete', 'user', async (r) => { const revoquer = await social.acces(db, U(r).id); await auth.deleteAccount(db, U(r), r.body); await revoquer(); return { ok: true }; });
   R.get('/api/account/export', 'user', async (r) => {
     const id = U(r).id;
     const data = {
@@ -100,6 +107,7 @@ export function buildRouter(app: App): Router {
       payments: await db.query(`SELECT provider_ref,plan_code,amount,currency,status,created_at FROM payments WHERE user_id=$1`, [id]),
       conversations: await db.query(`SELECT c.id,c.title,c.created_at FROM conversations c WHERE c.user_id=$1`, [id]),
       memories: await know.listMemories(db, id), documents: await know.listDocuments(db, id), agents: await db.query(`SELECT name,description,system_prompt FROM agents WHERE user_id=$1`, [id]),
+      reseaux: await social.listAccounts(db, U(r)), essais: await viral.lister(db, id), accords: await db.query(`SELECT platform,version,ai_use,created_at FROM social_consents WHERE user_id=$1 ORDER BY created_at`, [id]),
       loginHistory: await db.query(`SELECT ip,user_agent,success,created_at FROM login_logs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 200`, [id]),
     };
     return new Raw(200, JSON.stringify(data, null, 2), { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="velyra-mes-donnees.json"' });
@@ -138,6 +146,20 @@ export function buildRouter(app: App): Router {
     }
     const ref = String(r.body?.data?.object?.client_reference_id ?? r.body?.data?.object?.metadata?.ref ?? '');
     if (ref) await pay.processNotificationAuto(db, providersOf(app), ref);
+    return { received: true };
+  });
+  // Paystack : signature du corps brut, puis relecture serveur-à-serveur de la transaction, seule à décider.
+  R.post('/api/webhooks/paystack', 'none', async (r) => {
+    const rl = hit(`webhook:${r.ip}`, 120, 60_000);
+    if (!rl.allowed) throw new HttpError(429, 'rate_limited', 'Trop de requêtes');
+    if (app.payments.name !== 'paystack') throw notFound();
+    const entete = (k: string) => String(r.headers[k] ?? '');
+    if (!paystackSignatureValid(String((r.body as any).__raw ?? ''), { actuel: entete('paystack-signature'), ancien: entete('x-paystack-signature') }, { webhook: config.paystack.webhookSecret, key: config.paystack.secretKey })) {
+      await sec.logEvent(db, 'webhook_signature_invalid', 'medium', { ip: r.ip, detail: { provider: 'paystack' } });
+      throw new HttpError(401, 'invalid_signature', 'Signature invalide');
+    }
+    const ref = String(r.body?.data?.reference ?? '');
+    if (r.body?.event === 'charge.success' && ref) await pay.processNotificationAuto(db, providersOf(app), ref);
     return { received: true };
   });
   R.post('/api/webhooks/cinetpay', 'none', notifyHandler);
@@ -262,9 +284,12 @@ export function buildRouter(app: App): Router {
   R.get('/api/tokens', 'user', async (r) => ({ balance: await tokenSvc.getBalance(db, U(r).id), history: await tokenSvc.history(db, U(r).id) }));
 
   // ============================================================ Réseaux sociaux (offre « Social »)
-  R.get('/api/social/platforms', 'user', async (r) => ({ platforms: social.platformStatus(), kinds: social.CONTENT_KINDS, entitled: (await ent.getEntitlements(db, U(r))).socialAccess }));
-  R.post('/api/social/whatsapp/connect', 'user', async (r) => social.connectWhatsapp(db, U(r), r.body));
-  R.post('/api/social/:platform/connect', 'user', async (r) => social.startConnect(db, U(r), r.params.platform));
+  R.get('/api/monetisation', 'none', () => ({ verifie: VERIFIE, programmes: PROGRAMMES }));
+  R.get('/api/social/platforms', 'user', async (r) => ({ platforms: social.platformStatus(), kinds: social.CONTENT_KINDS, accord: social.ACCORD, entitled: (await ent.getEntitlements(db, U(r))).socialAccess }));
+  R.post('/api/social/whatsapp/connect', 'user', async (r) => social.connectWhatsapp(db, U(r), r.body, r.ip));
+  R.post('/api/social/manual', 'user', (r) => social.saveManual(db, U(r), r.body, r.ip));
+  R.put('/api/social/accounts/:id/settings', 'user', (r) => social.updateSettings(db, U(r), r.params.id, r.body));
+  R.post('/api/social/:platform/connect', 'user', async (r) => social.startConnect(db, U(r), r.params.platform, r.body, r.ip));
   R.get('/api/social/callback/:platform', 'none', async (r) => redirect(await social.handleCallback(db, r.params.platform, r.query)));
   R.get('/api/social/accounts', 'user', async (r) => ({ accounts: await social.listAccounts(db, U(r)) }));
   R.post('/api/social/accounts/:id/sync', 'user', (r) => social.syncAccount(db, U(r), r.params.id));
@@ -276,6 +301,12 @@ export function buildRouter(app: App): Router {
   R.put('/api/social/drafts/:id', 'user', (r) => pub.updateDraft(db, U(r), r.params.id, r.body));
   R.del('/api/social/drafts/:id', 'user', async (r) => { await pub.deleteDraft(db, U(r).id, r.params.id); return { ok: true }; });
   R.post('/api/social/drafts/:id/publish', 'user', (r) => pub.publish(db, U(r), r.params.id, r.body, r.ip));
+  R.get('/api/viral', 'user', (r) => viral.programme(db, U(r)));
+  R.get('/api/engagements', 'none', () => ENGAGEMENTS);
+  R.post('/api/viral', 'user', (r) => viral.preparer(db, U(r), r.body));
+  R.post('/api/viral/:id/publiee', 'user', (r) => viral.publier(db, U(r), r.params.id, r.body));
+  R.post('/api/viral/:id/resultat', 'user', (r) => viral.mesurer(db, U(r), r.params.id, r.body));
+  R.del('/api/viral/:id', 'user', async (r) => { await viral.supprimer(db, U(r).id, r.params.id); return { ok: true }; });
   R.post('/api/social/content', 'user', (r) => social.createContent(db, U(r), r.body));
   R.get('/api/social/content', 'user', async (r) => ({ items: await social.listContent(db, U(r).id) }));
   R.del('/api/social/content/:id', 'user', async (r) => { await social.deleteContent(db, U(r).id, r.params.id); return { ok: true }; });
@@ -331,8 +362,12 @@ export function buildRouter(app: App): Router {
   R.del('/api/admin/payout-accounts/:id', 'admin', async (r) => { await payouts.deleteAccount(db, r.params.id); await admin.audit(db, U(r).id, 'payout_account_deleted', r.params.id); return { ok: true }; });
   R.post('/api/admin/payouts/:id/release', 'admin', async (r) => { await payouts.releasePayout(db, r.params.id, U(r).id); return { ok: true }; });
   R.post('/api/admin/payouts/run', 'admin', async () => payouts.processPayouts(db, app.payouts));
-  R.get('/api/admin/plans', 'admin', () => pay.listPlans(db, null));
+  R.get('/api/admin/plans', 'admin', async () => {
+    const { date, rates } = ratesInfo(); const d = await pay.listPlans(db, null);
+    return { ...d, ratesDate: date, plans: d.plans.map((p) => ({ ...p, converted: Object.keys(rates).map((k) => priceIn(p.prices, k)).filter((x) => x?.converted) })) };
+  });
   R.put('/api/admin/plans/:code/price', 'admin', async (r) => { await admin.setPlanPrice(db, U(r).id, r.params.code, String(r.body.currency), Number(r.body.amount)); return { ok: true }; });
+  R.put('/api/admin/mentions', 'admin', (r) => mentions.enregistrer(db, U(r).id, r.body));
   R.get('/api/admin/reports/revenue', 'admin', async (r) => {
     const s = await admin.revenueSeries(db, Math.min(365, Number(r.query.days ?? 90) || 90));
     return r.query.format === 'csv' ? new Raw(200, admin.revenueCsv(s.daily), { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="revenus.csv"' }) : s;
@@ -384,7 +419,7 @@ export function buildRouter(app: App): Router {
     errors: await db.query(`SELECT id,message,route,created_at FROM error_log ORDER BY created_at DESC LIMIT 30`),
     backups: await ops.listBackups(db), uptimeSec: Math.round(process.uptime()), aiProviders: providerIds(),
     aiBudget: await aibudget.todayUsage(db),
-    payment: { provider: app.payments.name, payout: app.payouts.name },
+    payment: { provider: app.payments.name, payout: app.payouts.name, test: app.payments.name === 'paystack' && paystackTest() },
   }));
   R.post('/api/admin/system/backup', 'admin', async (r) => { const b = await ops.createBackup(db); await admin.audit(db, U(r).id, 'backup_created', b.id); return { id: b.id, bytes: b.bytes }; });
   R.get('/api/admin/system/backups/:name', 'admin', (r) => {

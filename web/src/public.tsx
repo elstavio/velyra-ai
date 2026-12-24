@@ -1,47 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, tokens } from './api';
 import { Alert, Field, go, msg, useAction, useAsync } from './ui';
-
-export function Landing({ cfg }: { cfg: any }) {
-  const plans = useAsync(() => api('/api/plans'));
-  return (
-    <div className="wrap fadein">
-      <section className="hero">
-        <div>
-          <h1>Votre assistant IA, vos documents et vos agents au même endroit.</h1>
-          <p className="lead">Velyra AI garde en mémoire ce que vous lui demandez de retenir, cherche dans vos documents, exécute des enchaînements de tâches et analyse vos statistiques TikTok. Payez par Mobile Money ou carte.</p>
-          <div className="row"><a className="btn primary" href="#/inscription">Essayer {cfg?.trialTasks ?? 5} tâches gratuites</a><a className="btn" href="#/connexion">Se connecter</a></div>
-          <p className="tiny" style={{ marginTop: 10 }}>Les essais gratuits demandent un email et un numéro de téléphone confirmés (un compte par numéro).</p>
-        </div>
-        <div className="card" aria-hidden="true">
-          <div className="convo">
-            <div className="bubble u">Rappelle-moi : je vends des pagnes à Abidjan, clientèle 25-40 ans.</div>
-            <div className="bubble a">C'est noté. Je m'en servirai dans vos prochaines conversations.</div>
-            <div className="bubble u">Écris 3 légendes TikTok pour ma nouvelle collection.</div>
-            <div className="bubble a">1. Nouvelle collection, nouveaux motifs. Lesquels vous attendent à Cocody ? …</div>
-          </div>
-        </div>
-      </section>
-      <section className="grid" style={{ paddingBottom: 24 }}>
-        {[
-          ['Conversations avec mémoire', 'Vous choisissez ce que l\'assistant retient (100 souvenirs maximum) et vous pouvez tout effacer.'],
-          ['Documents', 'Importez vos textes et retrouvez les passages utiles. La recherche est lexicale (mots-clés), pas sémantique.'],
-          ['Agents et workflows', 'Créez des assistants spécialisés et enchaînez jusqu\'à 8 étapes ; chaque étape compte comme une tâche.'],
-          ['Analyse TikTok', 'À partir des chiffres que vous saisissez ou importez en CSV. Aucune connexion à TikTok, aucune promesse de viralité.'],
-        ].map(([t, d]) => <div className="card" key={t}><h3>{t}</h3><p className="muted" style={{ margin: 0 }}>{d}</p></div>)}
-      </section>
-      <section style={{ paddingBottom: 40 }}>
-        <h2>Offres</h2>
-        {plans.data && <div className="grid">{(plans.data as any).plans.filter((p: any) => !(p.features ?? []).some((f: string) => f.startsWith('tokens:'))).map((p: any) => (
-          <div className="card" key={p.code}><h3>{p.name}</h3><p className="muted">{p.description}</p>
-            <p className="tiny">Durée : {p.durationDays} jours. Le prix s'affiche dans votre devise après inscription.</p></div>))}</div>}
-      </section>
-    </div>
-  );
-}
+import { Points } from './points';
 
 function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="wrap" style={{ maxWidth: 440, paddingTop: 28 }}><div className="card"><h2>{title}</h2>{children}</div></div>;
+  return <div className="seuil"><div className="volet"><Points formes={['V', 'globe']} label="Mettre l'animation en pause" /></div><div className="card"><h2>{title}</h2>{children}</div></div>;
 }
 
 export function Login({ cfg, onAuth }: { cfg: any; onAuth: () => void }) {
@@ -160,21 +123,24 @@ export { msg };
 export function Legal({ page }: { page: 'confidentialite' | 'conditions' }) {
   return (
     <div className="wrap" style={{ maxWidth: 760, paddingTop: 24, paddingBottom: 60 }}>
+      <h1>{page === 'confidentialite' ? 'Politique de confidentialité' : "Conditions d'utilisation"}</h1>
       <p className="tiny"><a href="#/conformite">Voir aussi le centre de conformité complet</a> (remboursement, cookies, audit des outils tiers, accessibilité, protection des mineurs…).</p>
       <Alert kind="warn">Texte provisoire : à faire relire et compléter par un juriste (identité de l'éditeur, durées de conservation, droits applicables en Côte d'Ivoire et ailleurs) avant l'ouverture au public.</Alert>
-      {page === 'confidentialite' ? (<div className="stack"><h1>Politique de confidentialité</h1>
+      <div style={{ height: 24 }} />
+      {page === 'confidentialite' ? (<div className="stack">
         <h3>Données que nous traitons</h3><p>Adresse email, téléphone (pour la confirmation), pays, journaux de connexion et de sécurité, contenus que vous saisissez (conversations, documents, agents), état de vos paiements. Nous ne stockons jamais vos numéros de carte ni vos codes Mobile Money : ils sont saisis chez nos prestataires de paiement.</p>
         <h3>Prestataires qui reçoivent des données</h3>
         <ul><li><b>OpenAI</b> (et, si configurés, Anthropic ou Mistral) : vos messages et le contexte nécessaire sont envoyés pour produire les réponses de l'assistant.</li>
-          <li><b>CinetPay</b> et <b>Stripe</b> : paiement (montant, référence, email).</li><li><b>Resend</b> : envoi des emails ; <b>Twilio</b> : envoi des SMS.</li><li><b>Google</b> et <b>Apple</b> : uniquement si vous choisissez ces modes de connexion.</li>
-          <li><b>TikTok, YouTube (Google), Facebook, Instagram et WhatsApp (Meta)</b> : uniquement si vous connectez ces comptes (offre Social). Nous lisons vos statistiques et vos publications récentes, conservons les jetons de connexion chiffrés et pouvons envoyer à OpenAI les chiffres et titres de publications nécessaires pour rédiger vos conseils. Vous pouvez déconnecter un compte à tout moment.</li></ul>
+          <li><b>Paystack</b>, <b>CinetPay</b> ou <b>Stripe</b>, selon le moyen de paiement : paiement (montant, référence, email).</li><li><b>Resend</b> : envoi des emails ; <b>Twilio</b> : envoi des SMS.</li><li><b>Google</b> et <b>Apple</b> : uniquement si vous choisissez ces modes de connexion.</li>
+          <li><b>TikTok, YouTube (Google), Facebook, Instagram et WhatsApp (Meta)</b> : uniquement si vous reliez ces comptes, après un accord que nous enregistrons (date, version du texte, adresse IP). Nous lisons vos statistiques et vos publications récentes, et conservons les jetons de connexion chiffrés. L'analyse est calculée sur nos serveurs, sans IA. Les chiffres et titres de publications ne sont envoyés au fournisseur d'IA pour rédiger vos contenus que si vous l'autorisez, compte par compte. Déconnecter un compte supprime son accès, ses chiffres, ses relevés et ses essais du programme viral.</li></ul>
         <h3>Agents d'analyse internes</h3><p>Six agents automatiques analysent chaque jour des statistiques anonymes (sécurité, paiements, technique, croissance). L'un d'eux lit le texte des annonces soumises à la marketplace pour proposer une modération ; il peut transmettre ce texte à OpenAI. Aucun agent ne modifie vos comptes, vos paiements ou vos contenus : un humain décide.</p>
-        <h3>Vos droits</h3><p>Vous pouvez demander l'accès, la correction ou la suppression de vos données en écrivant à l'adresse de contact du service.</p></div>)
-      : (<div className="stack"><h1>Conditions d'utilisation</h1>
+        <h3>Vos droits</h3><p>Vous pouvez demander l'accès, la correction ou la suppression de vos données en écrivant à l'adresse indiquée dans les <a href="#/conformite/mentions">mentions légales</a>.</p></div>)
+      : (<div className="stack">
         <p>Velyra AI propose un assistant d'intelligence artificielle, des documents, des agents et des outils d'analyse. Les réponses générées par IA peuvent être inexactes : vérifiez-les avant de vous y fier, surtout pour des sujets médicaux, juridiques ou financiers.</p>
         <p>Les offres sont payées pour une durée donnée, sans renouvellement automatique. L'offre est activée seulement après confirmation du paiement par notre serveur.</p>
         <p>Vous vous engagez à ne pas utiliser le service pour des activités illégales, de l'hameçonnage ou la collecte d'identifiants. Nous pouvons suspendre un compte en cas d'abus.</p>
-        <p>L'analyse TikTok repose sur les chiffres que vous fournissez ; aucune audience ni viralité n'est garantie.</p></div>)}
+        <p>L'analyse d'un compte repose sur ses chiffres et sur les règles publiées par les plateformes à la date indiquée. Aucune audience, viralité, monétisation ni aucun revenu n'est garanti : chaque plateforme décide seule et peut changer ses règles.</p>
+        <p>Le programme viral fournit trois versions de chaque vidéo, un contrôle avant publication et la mesure des résultats que vous indiquez. C'est un engagement de moyens : il vise à améliorer vos chances, sans garantir qu'une vidéo devienne virale. Velyra ne vend et ne génère ni vues, ni abonnés, ni j'aime.</p></div>)}
     </div>
   );
 }
