@@ -30,10 +30,9 @@ services:
       - { key: CINETPAY_SECRET_KEY, sync: false }
       - { key: CINETPAY_TRANSFER_PASSWORD, sync: false }
       - { key: RESEND_API_KEY, sync: false }
-      # console = les codes de confirmation/OTP sont seulement journalisés côté serveur (visibles dans
-      # les logs Render), pas envoyés par email réel, tant que RESEND_API_KEY n'est pas fourni et que
-      # EMAIL_PROVIDER n'est pas repassé à resend.
-      - { key: EMAIL_PROVIDER, value: console }
+      # resend = emails réels ; console = aucun email envoyé (ni inscription, ni connexion administrateur possibles).
+      # Valeur saisie dans Render : la synchronisation de ce fichier ne l'écrase jamais.
+      - { key: EMAIL_PROVIDER, sync: false }
       - { key: ANTHROPIC_API_KEY, sync: false }
       - { key: AI_DEFAULT_PROVIDER, value: openai }
       - { key: OPENAI_API_KEY, sync: false }
